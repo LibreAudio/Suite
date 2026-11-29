@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="assets/banner.png" alt="Libre Audio Suite" width="100%">
+<img src="docs/assets/banner.png" alt="Libre Audio Suite" width="100%">
 
 ## A toolbox of 20+ beautiful sounding free and open source audio plugins
 
 ## Made for content creators, musicians and professional sound engineers.
 
-<img src="assets/plugins.png" alt="Five of the plugins" width="100%">
+<img src="docs/assets/plugins.png" alt="Five of the plugins" width="100%">
 
-[libreaudio.org](https://libreaudio.org)
+[libreaudio.org](https://libreaudio.org/)
 
 </div>
 
@@ -26,7 +26,7 @@ sidechain filtering, detector timing. The same processor underneath, nothing hel
 nothing sold separately.
 
 <div align="center">
-<img src="assets/easy-expert.png" alt="Vocal Doubler in Easy and Expert mode" width="80%"><br>
+<img src="docs/assets/easy-expert.png" alt="Vocal Doubler in Easy and Expert mode" width="80%"><br>
 <sub>Vocal Doubler — Easy on the left, Expert on the right</sub>
 </div>
 
@@ -39,36 +39,41 @@ the same everywhere. What you learn in one plugin carries into the next.
 
 ## Platforms and formats
 
-**Systems** — Linux · macOS · Windows
+**Systems** - Linux · macOS · Windows
 
-**Formats** — CLAP · VST3 · LV2
+**Formats** - AUv2 · LV2 · CLAP · VST3
 
 ## Status
 
 Pre-release. There is no download yet — the first release is still being put together.
 Watch this repository or the [website](https://libreaudio.org) to hear about it.
 
-Initial release is planned for 27.11.2026
+Initial release is planned for 30.11.2026
 
 ## Building
 
-Build instructions not yet available.
+See [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Contributing
 
-The project is not yet set up for outside contributions. Issues and bug reports are welcome
-once the first release is out.
+The project is not yet set up for outside contributions.
+Issues and bug reports are welcome once the first release is out.
+
+That said feel free to checkout [docs/CODE-OVERVIEW.md](docs/CODE-OVERVIEW.md) for an overview of the project source code.
+
+## Frequently Asked Questions
+
+See [docs/FAQ.md](docs/FAQ.md).
 
 ## Who made this
 
-Created with ♥ in Berlin by experienced [mastering engineers](https://4ohm.de) and
-[audio developers](https://falktx.berlin/).
+Created with ♥ in Berlin by experienced [mastering engineers](https://4ohm.de/) and [audio developers](https://falktx.berlin/).
 
 Supported by the [Prototype Fund](https://www.prototypefund.de/).
 
 ## Licence
 
-GPL-3.0
+GPL-3.0-or-later
 
 ---
 
