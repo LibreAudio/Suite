@@ -9,7 +9,7 @@
 #include "LibreAudioSnapshots.hpp"
 #include "LibreAudioIPC.hpp"
 
-#include "dpf-widgets/DoubleClickHelper.hpp"
+#include "DoubleClickHelper.hpp"
 
 #include "ui/base.hpp"
 #include "ui/reference.hpp"

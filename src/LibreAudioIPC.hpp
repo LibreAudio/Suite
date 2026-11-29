@@ -4,8 +4,8 @@
 
 #pragma once
 
-#include "dpf/Fifo.hpp"
-#include "dpf/SharedMemory.hpp"
+#include "Fifo.hpp"
+#include "SharedMemory.hpp"
 #include "LibreAudioUtils.hpp"
 
 #include "fft.hpp"

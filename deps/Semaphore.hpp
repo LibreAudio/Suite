@@ -1,32 +1,19 @@
 /*
  * DISTRHO Plugin Framework (DPF)
- * Copyright (C) 2012-2024 Filipe Coelho <falktx@falktx.com>
+ * Copyright (C) 2012-2026 Filipe Coelho <falktx@falktx.com>
  * SPDX-License-Identifier: ISC
  */
 
 #ifndef DISTRHO_SEMAPHORE_HPP_INCLUDED
 #define DISTRHO_SEMAPHORE_HPP_INCLUDED
 
-#include "extra/String.hpp"
+#include "DistrhoUtils.hpp"
 
 #if defined(DISTRHO_OS_MAC)
 # include <mach/mach.h>
 # include <mach/semaphore.h>
 #elif defined(DISTRHO_OS_WINDOWS)
-# ifndef NOMINMAX
-#  define NOMINMAX
-# endif
-# ifndef NOKERNEL
-#  define NOKERNEL
-# endif
-# ifndef NOSERVICE
-#  define NOSERVICE
-# endif
-# ifndef WIN32_LEAN_AND_MEAN
-#  define WIN32_LEAN_AND_MEAN
-# endif
-# include <winsock2.h>
-# include <windows.h>
+# include "Windows-include.h"
 #else
 # include <semaphore.h>
 # include <sys/time.h>

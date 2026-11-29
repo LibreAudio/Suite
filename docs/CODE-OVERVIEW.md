@@ -59,14 +59,6 @@ Custom UI specific code.
 
 TODO move this to a more appropriate dir.
 
-### src/dpf
-
-TODO move to deps
-
-### src/dpf-widgets
-
-TODO move to deps
-
 ### src/dsp-cpp
 
 DSP code in C++ form.
