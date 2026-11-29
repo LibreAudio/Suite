@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 struct kiss_fft_cpx_;
 typedef struct kiss_fft_state kiss_fft_state;
 
@@ -26,11 +28,11 @@ public:
     void init(uint32_t window_size, double rate);
     void free();
     void run(const float* data);
-    float powerAtBin(int b) const;
-    float freqAtBin(int b) const;
+    [[nodiscard]] float powerAtBin(int b) const;
+    [[nodiscard]] float freqAtBin(int b) const;
 
 private:
-    enum window_t {
+    enum window_t : uint8_t {
         W_HANN = 0,
         W_HAMMMIN,
         W_NUTTALL,
@@ -53,8 +55,7 @@ private:
     float*          _phase_h;
     kiss_fft_state* _fft;
 
-
-    float* _genWindow();
+    void _genWindow();
     void _reset();
     void _run(uint32_t n_samples, float const* data);
 };

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #ifndef M_PIf
@@ -101,6 +102,7 @@ void FFTAnalysis::init(uint32_t window_size, double rate)
     _phase   = (float*)std::malloc(_data_size * sizeof(float));
     _phase_h = (float*)std::malloc(_data_size * sizeof(float));
 
+    _genWindow();
     _reset();
 
     _fft = rnn_fft_alloc(window_size, nullptr, nullptr, 0);
@@ -124,10 +126,8 @@ void FFTAnalysis::free()
 void FFTAnalysis::run(const float* const data)
 {
     /* import and apply window function */
-    const float* const window = _genWindow();
-
     for (uint32_t i = 0; i < _window_size; i++)
-        _fft_in[i].r = data[i] * window[i];
+        _fft_in[i].r = data[i] * _window[i];
 
     /* ..and analyze */
     rnn_fft(_fft, _fft_in, _fft_out, 0);
@@ -169,44 +169,40 @@ float FFTAnalysis::freqAtBin(const int b) const
 /* ****************************************************************************
  * internal private functions
  */
-float* FFTAnalysis::_genWindow()
+void FFTAnalysis::_genWindow()
 {
-    if (_window) {
-        return _window;
-    }
+    assert(_window == nullptr);
 
-    _window = (float*)std::malloc (sizeof (float) * _window_size);
+    _window = static_cast<float*>(std::malloc(sizeof(float) * _window_size));
     double sum = .0;
 
     /* https://en.wikipedia.org/wiki/Window_function */
     switch (_window_type) {
-        default:
-        case W_HANN:
-            sum = ft_hannhamm (_window, _window_size, .5, .5);
-            break;
-        case W_HAMMMIN:
-            sum = ft_hannhamm (_window, _window_size, .54, .46);
-            break;
-        case W_NUTTALL:
-            sum = ft_bnh (_window, _window_size, .355768, .487396, .144232, .012604);
-            break;
-        case W_BLACKMAN_NUTTALL:
-            sum = ft_bnh (_window, _window_size, .3635819, .4891775, .1365995, .0106411);
-            break;
-        case W_BLACKMAN_HARRIS:
-            sum = ft_bnh (_window, _window_size, .35875, .48829, .14128, .01168);
-            break;
-        case W_FLAT_TOP:
-            sum = ft_flattop (_window, _window_size);
-            break;
+    default:
+    case W_HANN:
+        sum = ft_hannhamm (_window, _window_size, .5, .5);
+        break;
+    case W_HAMMMIN:
+        sum = ft_hannhamm (_window, _window_size, .54, .46);
+        break;
+    case W_NUTTALL:
+        sum = ft_bnh (_window, _window_size, .355768, .487396, .144232, .012604);
+        break;
+    case W_BLACKMAN_NUTTALL:
+        sum = ft_bnh (_window, _window_size, .3635819, .4891775, .1365995, .0106411);
+        break;
+    case W_BLACKMAN_HARRIS:
+        sum = ft_bnh (_window, _window_size, .35875, .48829, .14128, .01168);
+        break;
+    case W_FLAT_TOP:
+        sum = ft_flattop (_window, _window_size);
+        break;
     }
 
     const double isum = 2.0 / sum;
     for (uint32_t i = 0; i < _window_size; i++) {
         _window[i] *= isum;
     }
-
-    return _window;
 }
 
 void FFTAnalysis::_reset()
