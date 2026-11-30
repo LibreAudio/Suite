@@ -66,7 +66,7 @@ endif()
 
 # always report undefined symbols
 if (NOT APPLE)
-  add_compile_options(-Wl,--no-undefined)
+  add_link_options(-Wl,--no-undefined)
 endif()
 
 # Clang specific flags
