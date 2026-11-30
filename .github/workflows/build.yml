@@ -22,7 +22,7 @@ jobs:
       - uses: distrho/dpf-cmake-action@v1
         with:
           target: ${{ matrix.target }}
-          extraargs: -DFAUSTDR="~/.local/bin/faustdr"
+          extraargs: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DFAUSTDR="~/.local/bin/faustdr"
           dpf_path: ./deps/DPF
           faust: true
 
