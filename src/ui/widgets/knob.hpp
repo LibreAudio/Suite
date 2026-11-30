@@ -62,6 +62,7 @@ private:
             renderParameterValue(textBuffer, fParameter, BaseWidget::getValue());
 
             BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
+            BaseWidget::textLetterSpacing(0.f);
 
             BaseWidget::fillColor(BaseWidget::isEnabled() ? R::Value::color : this->fKnobStyle.colorDisabled);
             BaseWidget::fontFace("mono");
@@ -74,15 +75,14 @@ private:
             }
             else
             {
-                // has unit, put value on the left
-                BaseWidget::textAlign(BaseWidget::ALIGN_RIGHT | BaseWidget::ALIGN_BOTTOM);
-                BaseWidget::text(w - fUnitTextWidth - fUnitTextSpacing, h, textBuffer);
+                // has unit, put value in the center
+                const float x = BaseWidget::text(w * 0.5f, h, textBuffer);
 
                 // then unit on the right
                 BaseWidget::fillColor(BaseWidget::isEnabled() ? R::Unit::color : this->fKnobStyle.colorDisabled);
                 BaseWidget::fontSize(R::Unit::fontSize * this->fScaleFactor);
                 BaseWidget::textAlign(BaseWidget::ALIGN_LEFT | BaseWidget::ALIGN_BOTTOM);
-                BaseWidget::text(w - fUnitTextWidth, h, fParameter.unit);
+                BaseWidget::text(x + fUnitTextSpacing, h, fParameter.unit);
             }
         }
         else
@@ -93,7 +93,7 @@ private:
 
             std::snprintf(textBuffer,
                           sizeof(textBuffer),
-                          "%.8s",
+                          "%.9s",
                           *fParameter.label != '\0' ? fParameter.label : fParameter.name);
             textBuffer[sizeof(textBuffer) - 1] = '\0';
             BaseWidget::text(w * 0.5f, h, textBuffer);
@@ -137,14 +137,17 @@ private:
 
         if (*fParameter.unit != '\0')
         {
+            char unit[24];
+            std::snprintf(unit, sizeof(unit), "%s ", fParameter.unit);
+
             Rectangle<float> bounds;
             BaseWidget::fontFace("mono");
             BaseWidget::fontSize(R::Unit::fontSize * this->fScaleFactor);
             BaseWidget::textAlign(0);
-            // textLetterSpacing(R::Unit::letterSpacing * this->fScaleFactor);
-            BaseWidget::textBounds(0, 0, fParameter.unit, nullptr, bounds);
+            BaseWidget::textLetterSpacing(0.f);
+            const float x = BaseWidget::textBounds(0, 0, unit, nullptr, bounds);
 
-            fUnitTextSpacing = std::abs(bounds.getX() * 2);
+            fUnitTextSpacing = (x - bounds.getWidth()) * 0.5f;
             fUnitTextWidth = bounds.getWidth();
         }
 

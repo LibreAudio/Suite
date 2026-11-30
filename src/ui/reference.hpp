@@ -358,8 +358,8 @@ namespace Reference {
             static constexpr const uint width = 68 * 2;
             struct Name {
                 static constexpr const Color color = Colors::acc1;
-                static constexpr const float fontSize = 23;
-                static constexpr const float letterSpacing = Common::letterSpacing;
+                static constexpr const float fontSize = 21;
+                static constexpr const float letterSpacing = fontSize * 0.01f;
                 // text-shadow
             };
             struct Value {
@@ -370,7 +370,6 @@ namespace Reference {
             struct Unit {
                 static constexpr const Color color = Colors::ink3;
                 static constexpr const float fontSize = 19;
-                static constexpr const float letterSpacing = fontSize * 0.02f;
                 // font-ui
             };
         };
@@ -411,7 +410,6 @@ namespace Reference {
             struct Unit {
                 static constexpr const Color color = Colors::ink3;
                 static constexpr const float fontSize = 14;
-                static constexpr const float letterSpacing = fontSize * 0.02f;
                 // font-ui
             };
             struct Value {
