@@ -4,9 +4,8 @@
 
 ## A toolbox of 20+ beautiful sounding free and open source audio plugins
 
-## Made for content creators, musicians and professional sound engineers.
 
-<img src="docs/assets/plugins.png" alt="Five of the plugins" width="100%">
+<img src="docs/assets/5-plugins.png" alt="Five of the plugins" width="100%">
 
 [libreaudio.org](https://libreaudio.org/)
 
@@ -14,41 +13,44 @@
 
 ---
 
+**Libre Audio** develops professional-grade, free & open-source audio processors for content creators, musicians, and engineers.
+
+Our plugins and processors feature carefully crafted DSP by a small team with ♥ in Berlin.
+
+The **Libre Audio Suite** is a set of essential everyday-use audio plugins for mixing and mastering an album, a podcast or an audio installation.
+
 ## Easy and Expert
 
-Every plugin has two faces.
+Most of our plugins feature an Easy/Expert switchable UI mode which allows newcomers as well as professionals use the plugins to their needs.
 
-**Easy** opens with a handful of controls that just work — a threshold, a ceiling, a colour.
-Enough to finish a podcast, a track, a livestream.
+**Easy Mode** opens with 4 presets for different use-cases and a handful of controls for easy tweaking.
 
-**Expert** unfolds the whole engine — drawable transfer curves, lookahead, per-band mid/side,
-sidechain filtering, detector timing. The same processor underneath, nothing held back and
-nothing sold separately.
+**Expert Mode** unfolds the whole engine with all parameters in detail.
 
 <div align="center">
 <img src="docs/assets/easy-expert.png" alt="Vocal Doubler in Easy and Expert mode" width="80%"><br>
-<sub>Vocal Doubler — Easy on the left, Expert on the right</sub>
+<sub>Limiter: Easy and Expert</sub>
 </div>
 
 One interface language runs through all of them, so metering, curve editors and knobs behave
-the same everywhere. What you learn in one plugin carries into the next.
+the same everywhere.
 
 
 
-> Screenshots are work in progress — the interfaces are still moving.
+> Screenshots are work in progress. The interfaces are still moving.
 
 ## Platforms and formats
 
-**Systems** - Linux · macOS · Windows
+**Operating Systems:** Linux · macOS · Windows
 
-**Formats** - AUv2 · LV2 · CLAP · VST3
+**Formats:** VST3 · LV2 · CLAP · AUv2
 
 ## Status
 
-Pre-release. There is no download yet — the first release is still being put together.
-Watch this repository or the [website](https://libreaudio.org) to hear about it.
+Pre-release, no downloads yet. We aim for v1.0 end of Febuary 2027
 
-Initial release is planned for 30.11.2026
+## Follow us
+[libreaudio.org](https://libreaudio.org) · [mastodon](https://chaos.social/@libreaudio)
 
 ## Building
 
@@ -67,7 +69,7 @@ See [docs/FAQ.md](docs/FAQ.md).
 
 ## Who made this
 
-Created with ♥ in Berlin by experienced [mastering engineers](https://4ohm.de/) and [audio developers](https://falktx.berlin/).
+Created with ♥ in Berlin by [Klaus](https://4ohm.de/) and [falktx](https://falktx.berlin/).
 
 Supported by the [Prototype Fund](https://www.prototypefund.de/).
 
