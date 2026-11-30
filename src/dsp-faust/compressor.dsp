@@ -6,32 +6,19 @@ declare license "GPL-3.0-or-later";
 declare name "Compressor";
 declare unique_id "LAco";
 
-// Dry/wet is built here rather than taken from the host wrapper, so the flag
-// stays off — leaving it on would stack the wrapper's common "Dry / Wet" on
-// top of this one and give the plugin two controls that do the same thing.
-//
-// The difference between the two is where the dry is tapped. The wrapper
-// crossfades against the plugin's *input*, upstream of the common Input
-// section; the control below taps the audio as this DSP receives it, so the
-// parallel path is the signal the compressor itself was handed. See the
-// Output section and `process` at the bottom.
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+
+// Dry/wet is built in below (dry tapped at this DSP's input), so the wrapper's
+// own dry/wet stays off to avoid a duplicate control.
 // declare drywet "true";
 
 import("stdfaust.lib");
 
-// number of channels. The mid/side path below assumes exactly 2.
-Nch = 2;
-
-// The compressor engine takes 4 inputs: 1-2 audio, 3-4 external sidechain.
-// src/DistrhoPluginInfo.h #errors on anything but 2 inputs, and config.h.in
-// takes DISTRHO_PLUGIN_NUM_INPUTS straight from this DSP's input count, so
-// until the DPF side grows a sidechain port group `process` presents 2 inputs
-// and feeds the engine's sidechain pair from a copy of the audio. See the
-// bottom of the file for the one-line change that opens the real inputs.
+Nch = 2; // mid/side path assumes exactly 2
 
 maxGR = -60; // meter floor, also the widest Range setting
-// span of the gain meter, which shows the gain reduction with Makeup added
-meterFloor = -12;
+meterFloor = -12; // span of the gain meter (GR + Makeup)
 meterCeiling = 6;
 
 maxLookaheadSamples = 9600; // 50 ms at 192 kHz
@@ -58,8 +45,7 @@ ratio = ctl_group(vslider("[1]Ratio[scale:log][symbol:ratio][accentcolor:01]
       [tooltip: dB in per dB out above the threshold. 1 = no compression]",
                           4, 1, 20, 0.1));
 
-// slope = the fraction of every dB of overshoot that gets removed
-slope = 1 - 1 / max(1, ratio);
+slope = 1 - 1 / max(1, ratio); // fraction of each dB of overshoot removed
 
 knee = ctl_group(vslider("[2]Knee[unit:dB][symbol:knee][accentcolor:02]
       [tooltip: Width of the soft transition around the threshold. The ratio
@@ -71,12 +57,8 @@ range = ctl_group(vslider("[3]Range[unit:dB][symbol:range][accentcolor:02]
       [tooltip: Ceiling on total gain reduction. The compressor never pulls
        the signal down by more than this, no matter how far over threshold]",
                           60, 0, 0 - maxGR, 0.1));
-rangeKnee = knee; 
 
-// rangeKnee = ctl_group(vslider("[4]Range Knee[unit:dB][symbol:range_knee]
-//       [tooltip: Softens the approach to the Range ceiling the same way Knee
-//        softens the approach to the threshold. 0 = hard clamp]",
-//                               6, 0, 24, 0.1));
+rangeKnee = knee;
 
 //---- ballistics ----
 
@@ -91,9 +73,7 @@ attack = env_group(vslider("[1]Attack[unit:ms][symbol:attack][accentcolor:04]
        target]",
                            10, 1, 50, 1)) * 0.001;
 
-// Fixed shape of the attack ramp, halfway between a straight line in dB (0)
-// and exponential (1)
-attackCurve = 0.5;
+attackCurve = 0.5; // between linear in dB (0) and exponential (1)
 
 hold = env_group(vslider("[3]Hold[unit:ms][symbol:hold][accentcolor:03]
       [tooltip: How long the gain reduction is frozen at its deepest point
@@ -118,33 +98,18 @@ autoRelease = env_group(vslider("[6]Auto Release[unit:%][symbol:auto_release][ac
        while a loud passage releases slowly and stops pumping. 0% = fixed]",
                                 0, 0, 100, 1)) / 100;
 
+holdSamples = hold * ma.SR;
 
-holdSamples      = hold * ma.SR;
-
-// Two names for one number. The dry side of the Dry/Wet mix has to be delayed
-// by the same lookahead as the wet, but it must not carry the meter with it:
-// latency_meter is a widget, and reusing the metered version would declare a
-// second bargraph with the same symbol, which is what the build reads the
-// plugin's reported latency off.
+// The dry path uses the unmetered delay: reusing the metered one would declare
+// a second latency_samples bargraph.
 lookaheadDelay   = int(lookaheadMs * ma.SR / 1000);
 lookaheadSamples = lookaheadDelay : latency_meter;
 
-// How far back Auto Release looks, and how much sustained reduction it takes
-// to double the release time.
-autoTau   = 0.5;
-autoRefDb = 6;
+autoTau   = 0.5; // Auto Release averaging time (s)
+autoRefDb = 6;   // sustained reduction that doubles the release time
 
-// The dB span the time knobs are measured over at curve = 0. It only sets
-// where the linear and exponential readings of the same knob agree; at
-// curve = +1 the knob is a time constant and this drops out entirely.
-curveRef = 20;
-
-// How far the curve is allowed to scale the nominal rate, in either
-// direction. Near the target the cap stops the curved tail from asymptoting
-// forever instead of settling; far from it, it stops a deep excursion from
-// slamming at many times the nominal rate. Clamping the distance is equivalent
-// and cheaper than clamping the result.
-curveBound = 8;
+curveRef   = 20; // dB span the time knobs refer to at curve 0
+curveBound = 8;  // max factor the curve may scale the nominal rate by
 
 //---- detector ----
 
@@ -174,8 +139,7 @@ msOn = det_group(checkbox("[4]Mid / Side[symbol:mid_side][accentcolor:05]
        Note the common Input and Output sections already carry a global
        mid/side switch that wraps every plugin the same way]"));
 
-//---- sidechain source and filter ----
-// Shapes what the detector hears, never the audio.
+//---- sidechain source and filter (detector only, never the audio) ----
 
 scMix = sc_group(vslider("[0]External[unit:%][symbol:sc_mix][accentcolor:03]
       [tooltip: Crossfades the detector between the plugin's own audio (0%) and
@@ -220,7 +184,7 @@ scBellGain = sc_group(vslider("[7]SC Bell Gain[unit:dB][symbol:sc_bell_gain][acc
 
 scTilt = sc_group(vslider("[8]SC Tilt[unit:dB][symbol:sc_tilt][accentcolor:03]
       [tooltip: Broad weighting of the detector across the spectrum, pivoting at
-       SC Freq. Positive makes it hear highs, so it reacts to sibilance and
+       700 Hz. Positive makes it hear highs, so it reacts to sibilance and
        cymbals; negative makes it hear the low end]",
                           0, -12, 12, 0.1));
 
@@ -229,15 +193,11 @@ scListen = sc_group(checkbox("[9]Listen[symbol:sc_listen][accentcolor:03]
        sidechain mix through the sidechain filter - so the filter can be set
        by ear. Dry / Wet does not apply while it is on]"));
 
-scFreq = 700;
+scFreq  = 700; // tilt pivot
+scRes   = 0.7; // tilt shelf Q, no bump at the pivot
+scBellQ = 1;
 
-scRes = 0.7; // shelf Q for the tilt pair — flat, no bump at the pivot
-
-scBellQ = 1; // about an octave and a half wide
-
-//---- output ----
-
-// Ordered to follow the audio path: colour, then makeup, then the blend.
+//---- output (in signal order: colour, makeup, blend) ----
 
 satDepth = out_group(vslider("[0]Drive[unit:%][symbol:drive][accentcolor:03]
       [tooltip: How much harmonic colour the output stage adds, scaled by how
@@ -248,14 +208,7 @@ satDepth = out_group(vslider("[0]Drive[unit:%][symbol:drive][accentcolor:03]
        end stays clean]",
                              0, 0, 50, 1)) / 100 : si.smoo;
 
-satBias = 0.75;
-      // out_group(vslider("[1]Bias[unit:%][symbol:bias]
-      // [tooltip: Shifts the harmonic series the colour generates. 0% is a
-      //  symmetric curve and gives odd harmonics only - the harder, more
-      //  console-like sound. Turning it up makes the curve asymmetric and brings
-      //  in even harmonics, which read as warmth rather than edge. No effect at
-      //  Drive 0%]",
-      //                       0, 0, 100, 1)) / 100 : si.smoo;
+satBias = 0.75; // 0 = odd harmonics only, higher adds even harmonics
 
 makeupDb = out_group(vslider("[2]Makeup[unit:dB][symbol:makeup][accentcolor:06]
       [tooltip: Output trim, to put back the level the compressor took away.
@@ -271,14 +224,10 @@ drywet = out_group(vslider("[3]Dry / Wet[unit:%][symbol:drywet][accentcolor:06]
        the blend never combs]",
                            100, 0, 100, 1)) / 100 : si.smoo;
 
-// Smoothed because it multiplies the audio directly. The compression controls
-// need no such treatment: they move the ballistics' *target*, and the attack
-// and release ramps are already the smoothing.
 makeupGain = makeupDb : si.smoo : ba.db2linear;
 
-// The mode's filter, then the tilt: a shelf pair pivoting at scFreq, same
-// construction as the Shelf mode of tiltEQ.dsp, equal and opposite low and
-// high shelves. The band pass is scaled by 1/Q, as svf.bp peaks at Q.
+// Mode filter, then a tilt shelf pair pivoting at scFreq. The band pass is
+// scaled by 1/Q because svf.bp peaks at Q.
 scFilter = _ <: (scHpLp, scBand, scBell) : select3(scMode)
          : fi.svf.ls(scFreq, scRes, 0 - scTilt)
          : fi.svf.hs(scFreq, scRes, scTilt)
@@ -290,8 +239,7 @@ with {
 
 //---- meters ----
 
-// The net gain the audio gets: the reduction plus Makeup. Added on the meter's
-// branch only, so the gain reduction itself stays free of Makeup.
+// GR meters show reduction plus Makeup (meter branch only).
 meterGain = +(makeupDb) : max(meterFloor) : min(meterCeiling);
 
 meter1 = _ <: (_, (meterGain : meter_group(hbargraph("[0]GR 1[unit:dB][symbol:gr_1]", meterFloor, meterCeiling)))) : attach;
@@ -300,10 +248,7 @@ meter2 = _ <: (_, (meterGain : meter_group(hbargraph("[1]GR 2[unit:dB][symbol:gr
 chanMeter(0) = meter1;
 chanMeter(1) = meter2;
 
-// Passive taps of the detector level for the UI's threshold meter: the level
-// the threshold is compared against, after the sidechain mix and filter and
-// the peak/RMS detector, so mid and side when Mid / Side is on. Same ballistics
-// as mbComp5's detector meters, rising is louder.
+// Detector level, as compared against the threshold, for the UI's threshold meter.
 meterAtt = 0.005;
 meterRel = 0.15;
 
@@ -315,16 +260,12 @@ level2 = _ <: (_, (max(maxGR) : min(0) : si.onePoleSwitching(meterAtt, meterRel)
 chanLevel(0) = level1;
 chanLevel(1) = level2;
 
-// A passive widget with this exact symbol is what the build turns into the
-// plugin's reported latency (see the latency_samples cases in
-// src/templates/dsp.cpp.in), so the host delay-compensates Lookahead.
+// The build reports this symbol as plugin latency (src/templates/dsp.cpp.in).
 latency_meter = _ <: attach(_, meter_group(hbargraph("[2]latency_samples[symbol:latency_samples]", 0, maxLookaheadSamples)));
 
 //======================= Level detector =======================
-// Peak and RMS are computed as two dB readings and crossfaded, rather than
-// switched. The RMS half is a one-pole average of the squared signal; as
-// rmsTime goes to 0 its pole goes to 0 and it collapses to |x|, so the two
-// halves meet continuously and no setting of the pair can produce a jump.
+// Crossfade of peak and RMS in dB. RMS collapses to |x| as rmsTime -> 0, so
+// the blend is continuous.
 
 levelDb(x) = it.interpolate_linear(peakRms, peakDb, rmsDb)
 with {
@@ -340,12 +281,8 @@ with {
 };
 
 //======================= Gain computer =======================
-// Returns gain reduction in dB, always <= 0.
-//
-// Below thresh-knee/2 nothing happens, above thresh+knee/2 the full ratio
-// applies, and in between a quadratic bridges the two. The quadratic is the
-// unique parabola that matches both value and slope at each end, which is
-// what makes the knee audibly smooth rather than merely continuous.
+// Gain reduction in dB (<= 0), with a quadratic soft knee matching value and
+// slope at both ends.
 
 gainComputer(level) = select3(zone, 0, softPart, hardPart)
 with {
@@ -356,55 +293,29 @@ with {
 };
 
 //======================= Range ceiling =======================
-// Same parabola trick as the knee, mirrored: instead of easing *into*
-// compression it eases into the floor, so a signal that slams far past the
-// Range setting doesn't hit a corner in the gain curve.
+// Mirrored soft knee into the Range floor.
 
 rangeLimit(gr) = select3(zone, lim, soft, gr)
 with {
     lim  = 0 - range;
     d    = gr - lim;
-
-    // The soft floor peaks at lim + rk/2, so a knee wider than twice the
-    // Range would lift the "gain reduction" above 0 dB and the compressor
-    // would quietly turn into a 3 dB boost (measured, with Range 0 and Range
-    // Knee 24). Capping the knee at 2*range pins that peak to exactly 0 dB
-    // and degrades to a hard clamp as Range approaches 0, which is what
-    // Range 0 should mean anyway.
-    rk   = min(rangeKnee, 2 * range);
-
+    rk   = min(rangeKnee, 2 * range); // keeps the soft floor at or below 0 dB
     zone = (d > 0 - rk / 2) + (d > rk / 2);
     soft = lim + pow(d + rk / 2, 2) / (2 * max(ma.EPSILON, rk));
 };
 
 //======================= Ballistics =======================
-// Curved attack/release with hold and program-dependent release.
-//
-// A one-pole lag can only ever be exponential, so the envelope is written as
-// an explicit rate law instead. Each sample the gain moves toward the target
-// by a step whose size depends on how far away the target still is:
+// Rate law instead of a one-pole, so the curve shape is adjustable:
 //
 //     step per sample = (curveRef / (time * SR)) * (|target - y| / curveRef)^m
 //
-// with m = the curve control:
+//   m = 1  exponential, `time` is the 1/e time constant
+//   m = 0  linear in dB, curveRef dB per `time`
 //
-//   m = +1  step proportional to the remaining distance -> exponential decay,
-//           and `time` is exactly the 1/e time constant (curveRef cancels)
-//   m =  0  step constant -> straight line in dB, curveRef dB per `time`
-//
-// Release Curve sets m for the release; the attack uses attackCurve.
-//
-// The step deliberately depends on the current distance and nothing else.
-// The obvious alternative - interpolating s + (target-s)*p^k along a segment
-// that restarts whenever the target reverses - deadlocks here: with peak
-// detection the target reverses at every zero crossing, and any shape with
-// zero initial slope gets its progress reset faster than it can move. Built
-// that way, this compressor measurably froze at 0.0001 dB of reduction.
-// Distance carries no progress, so there is nothing for a reversal to reset.
-//
-// Hold freezes the gain while the target is trying to release, until the
-// counter runs out. Any renewed attack resets the counter, so hold always
-// measures from the most recent deepest point.
+// The step depends only on the current distance, so target reversals (every
+// zero crossing with peak detection) have no progress to reset.
+// Hold freezes the gain during release until the counter runs out; any attack
+// resets it.
 
 ballistics = loop ~ si.bus(2) : (_, !)
 with {
@@ -412,15 +323,12 @@ with {
     with {
         diff = target - y;
         dist = abs(diff);
-        atk  = diff < 0;        // target is lower: more gain reduction wanted
+        atk  = diff < 0; // more reduction wanted
 
         nhc     = select2(atk, min(holdSamples, hc + 1), 0);
         holding = (diff > 0) * (nhc < holdSamples);
 
-        // Program dependence, read off the compressor's own recent history:
-        // a slow average of how much reduction has been in effect. A lone
-        // transient barely moves it and releases at the knob setting, while a
-        // sustained loud passage stretches the release out.
+        // Auto Release: slow average of recent reduction stretches the release.
         hist   = abs(y) : si.smooth(ba.tau2pole(autoTau));
         relEff = release * (1 + autoRelease * hist / autoRefDb);
 
@@ -428,40 +336,18 @@ with {
         m    = select2(atk, releaseCurve, attackCurve);
 
         rate = curveRef / max(ma.EPSILON, tSec * ma.SR);
-
         step = rate * pow(min(curveBound, max(1 / curveBound, dist / curveRef)), m);
 
-        // never step past the target, so short times land exactly on it
-        // instead of chattering around it
-        delta = ma.signum(diff) * min(step, dist);
+        delta = ma.signum(diff) * min(step, dist); // never overshoot the target
 
-        ny  = select2(holding, y + delta, y);
+        ny = select2(holding, y + delta, y);
     };
 };
 
 //======================= Gain reduction, N channels =======================
-// The whole detector chain sits inside one feedback loop so that the
-// detector can be fed from the *output* gain. Feedback at 0% multiplies the
-// input by 0 dB, i.e. leaves it alone, so feed-forward is not a special
-// case - it is the same code path with the loop gain turned off.
-//
-// Note the ratio knob is only literally true feed-forward. In feed-back the
-// detector already sees the reduced signal, so the effective ratio rises
-// with drive; that program dependence is the point of the mode, not a bug.
-//
-// Linking happens on the gain computer's *target*, before the ballistics,
-// so linked channels share one envelope instead of two envelopes racing.
-//
-//   gain computer -> link -> Range -> ballistics
-//
-// Range before the ballistics, so what the envelope chases is the finished
-// target. Having it after the link costs nothing: it is monotonic, so limiting
-// each channel and then taking the minimum gives the same answer as taking
-// the minimum and then limiting.
-//
-// Takes 2*Nch inputs - the audio, then the external sidechain - and returns
-// Nch gain reductions in dB. ro.interleave(Nch,3) turns the loop's
-// [gr.., audio.., sc..] into one (gr, audio, sc) triple per channel.
+// gain computer -> link -> Range -> ballistics, inside one feedback loop so the
+// detector can see the output gain (Feedback 0% = feed-forward).
+// In: Nch audio, Nch sidechain. Out: Nch gain reductions in dB.
 
 grComputeN = loop ~ si.bus(Nch)
 with {
@@ -471,11 +357,7 @@ with {
          : par(i, Nch, rangeLimit)
          : par(i, Nch, ballistics);
 
-    // SC Mix crossfades in the signal domain, ahead of the filter, so there is
-    // only one filter instance per channel and a blend of two different
-    // sources reads as their sum - which is what mixing a key into the program
-    // should do. Only the internal side carries the feedback gain; the external
-    // input is not the compressor's own output, so it is never fed back.
+    // Only the internal signal carries the feedback gain.
     detTarget(i, grPrev, x, sc) = it.interpolate_linear(scMix, internal, sc)
                                 : scFilter : levelDb : chanLevel(i) : gainComputer
     with {
@@ -483,15 +365,14 @@ with {
     };
 };
 
-// crossfade each channel's own reduction against the deepest one of the set
+// crossfade each channel's reduction against the deepest one
 linkN(N, l) = si.bus(N)
             <: (si.bus(N), (ba.parallelMin(N) <: si.bus(N)))
             :  ro.interleave(N, 2)
             :  par(i, N, it.interpolate_linear(l));
 
 //======================= Mid/side =======================
-// Same encode/decode as common/input.dsp and common/output.dsp, so the two
-// agree on scaling and cancel exactly when both are engaged.
+// Same scaling as common/input.dsp and common/output.dsp.
 
 msEnc(l, r) = select2(msOn, l, (l + r) * 0.5),
               select2(msOn, r, (l - r) * 0.5);
@@ -500,97 +381,30 @@ msDec(m, s) = select2(msOn, m, m + s),
               select2(msOn, s, m - s);
 
 //======================= Output colour =======================
-// A saturating output stage, sitting after the gain and the mid/side decode
-// and before makeup, driven by how hard the compressor is working rather than
-// by a knob of its own.
-//
-// Band-limited on purpose, and not only for the reason it sounds like. A
-// waveshaper generates harmonics at multiples of whatever it is fed, and any
-// of those above Nyquist fold back down as inharmonic tones - the fizz that
-// makes cheap saturation sound cheap. Restricting the shaper to the low band
-// means the harmonics it can produce mostly land below Nyquist to begin with,
-// so no oversampling is needed to keep it clean. It is also what the hardware
-// being imitated actually does: transformers and tubes saturate in the low
-// and low-mid range and leave the top comparatively alone.
-//
-// The obvious alternative was Faust's antialiased nonlinearities, aanl.lib.
-// Measured at 48 kHz they cost 5 dB at 15 kHz and 12 dB at 20 kHz at every
-// level, because first-order ADAA is a two-point average as well as a
-// half-sample delay; and below about -50 dBFS the difference quotient loses
-// conditioning in single precision and emits more junk than signal (119% of
-// the fundamental at 1 kHz at -60 dBFS). The half-sample delay would also
-// have broken the dry path's phase alignment. A band split has none of that.
-// Known characteristic, not a defect: the shaper works on absolute level, so
-// the same Drive colours a hot signal much more than a quiet one. Measured at
-// a constant 9 dB of reduction and Bias 0, total distortion runs 7.3% at
-// -6 dBFS, 2.2% at -12, 0.37% at -20 and 0.01% at -40. The gain reduction
-// sets how far the drive is turned up; the level still decides how much of
-// that drive the signal actually meets, exactly as an output stage does.
-// Referencing the drive to Threshold instead would make it level-independent,
-// at the cost of tying the colour to a control that is nominally about when
-// the compressor starts working.
-satXover    = 800;   // Hz - crossover; only what is below this gets shaped
-satOrder    = 1;      // lowpass order for the split
-satRefDb    = 12;     // gain reduction at which the drive reaches full
-satDriveMax = 64;     // shaper drive at Drive 100% and satRefDb of reduction
-satBiasMax  = 0.7;    // offset into the curve at Bias 100%
+// tanh saturation of the low band only (no aliasing, no oversampling needed),
+// driven by gain reduction. Shared drive for both channels from the deeper
+// reduction, to keep the image centred.
 
-// The knob is squared on its way to that ceiling. Raising the ceiling alone
-// would have made the control useless below about a tenth of its travel: the
-// distortion a shaper produces goes with roughly the square of the drive, so
-// a linear map to 64 puts everything from transparent to obvious inside the
-// first 10% and spends the remaining 90% on degrees of destruction. Squaring
-// spreads it out - the knob's midpoint lands on 16, twice the whole range
-// this had before, and the bottom third stays fine enough to use as polish.
-satDriveCurve(depth) = depth * depth;
+satXover    = 800;  // Hz, only below this gets shaped
+satOrder    = 1;    // split lowpass order
+satRefDb    = 12;   // gain reduction at which drive reaches full
+satDriveMax = 64;   // shaper drive at Drive 100% and satRefDb of reduction
+satBiasMax  = 0.7;  // curve offset at Bias 100%
+satBiasComp = 2;    // drive reduction with Bias, keeps total distortion level
 
-// One drive for both channels, taken from the deeper of the two reductions.
-// Per-channel drive would let left and right saturate by different amounts
-// whenever Link is below 100%, and a nonlinearity harder on one side than the
-// other pulls the image toward the quieter one.
-//
-// The two channels can still end up with slightly different harmonic content,
-// because they arrive at the output stage at different levels and the shaper
-// acts on level. That is a timbre
-// difference rather than a pan shift, and it is what a pair of output stages
-// fed at different levels would do anyway.
+satDriveCurve(depth) = depth * depth; // spreads the useful range over the knob
+
 satDriveOf(grDb) = satDriveCurve(satDepth) * satDriveMax * min(1, (0 - grDb) / satRefDb);
 
-// tanh with an offset, and the offset's own output subtracted back off.
-//
-// That subtraction is what makes the asymmetry usable: shifting a signal into
-// the bend of a curve is how even harmonics are produced, but it also shifts
-// the output, and a waveshaper with a DC step on its output is a click every
-// time the drive moves. Removing tanh(d*b) analytically pins the curve through
-// the origin exactly, so there is no DC to filter off afterwards and no need
-// for a blocker in the path.
-//
-// Dividing by d*(1 - tb^2) restores unity small-signal gain: the curve's slope
-// at the origin is d*sech^2(d*b), and sech^2 = 1 - tanh^2. Without it, Bias
-// would read as a volume drop as much as a change in flavour.
-// Bias also has to give back some drive as it takes on asymmetry. Offsetting
-// into the bend of the curve does not merely change which harmonics appear,
-// it moves the signal onto a steeper part of the curve and produces more of
-// everything: measured, turning Bias up at a fixed Drive multiplied total
-// distortion by about fourteen. A control that is supposed to change flavour
-// reading as a second, louder drive knob is not what was wanted. Backing the
-// drive off in proportion holds the total roughly level, so Bias tips the
-// balance from odd to even at a constant intensity.
-satBiasComp = 2;
-
+// Offset tanh, DC-free (passes through the origin) and unity small-signal gain.
 satShape(d, x) = (ma.tanh(dd * (x + b)) - tb) / (dd * (1 - tb * tb))
 with {
     b  = satBias * satBiasMax;
-    dd = max(1e-6, d / (1 + satBiasComp * satBias));   // 1e-6 only keeps the
-    tb = ma.tanh(dd * b);                              // division defined;
-};                                                     // d = 0 is handled below
+    dd = max(1e-6, d / (1 + satBiasComp * satBias));
+    tb = ma.tanh(dd * b);
+};
 
-// The select is what makes Drive 0 - and an idle compressor at any Drive - a
-// bit-exact bypass rather than merely a quiet one. It matters because the
-// band split does not reconstruct exactly in floating point: low + (x - low)
-// is within an ulp of x, not equal to it, so leaving the split in circuit at
-// zero drive would leave a residue that no setting could null. Nothing clicks
-// at the boundary because the shaper tends to the identity as d tends to 0.
+// Bit-exact bypass at zero drive.
 satColour(d, x) = select2(d > 0, x, coloured)
 with {
     low      = fi.lowpass(satOrder, satXover, x);
@@ -603,21 +417,11 @@ with {
     d = satDriveOf(min(gr0, gr1));
 };
 
-//======================= compressor engine =======================
-// 2*Nch in, Nch out: 1-2 audio, 3-4 external sidechain. Both pairs go through
-// the same mid/side encode, so with M/S engaged the side band is detected
-// against the sidechain's side band rather than against its mid.
-//
-// The detector reads the signal undelayed while the audio goes through the
-// lookahead delay, which is the whole point: by the time a transient reaches
-// the multiplier its gain reduction is already in place. The sidechain is not
-// delayed either, and needs no delay line of its own - it is only ever looked
-// at, never heard.
+//======================= Compressor engine =======================
+// In: Nch audio, Nch sidechain (both M/S encoded). Out: Nch audio.
+// Detector runs undelayed, audio goes through the lookahead delay. The gain
+// reductions are also passed on to drive satStage [L, R, gr0, gr1].
 
-// The second split keeps the gain reductions alive past the point where they
-// are applied, so the output stage can be driven by them: the left branch is
-// the audio as before, the right branch drops each channel's audio and keeps
-// its gr, giving satStage [L, R, gr0, gr1].
 compressorSC = si.bus(2 * Nch)
              :  (msEnc, msEnc)
              <: (grComputeN,
@@ -630,57 +434,21 @@ compressorSC = si.bus(2 * Nch)
 applyGain(i, grDb, x) = x * (grDb : chanMeter(i) : ba.db2linear);
 
 //======================= Dry/wet =======================
-// Sits at the very end of the audio path, after makeup, so Makeup trims the
-// compressed signal on its way into the blend the way the fader on a parallel
-// bus would. Everything upstream — mid/side, Range — stays on the wet
-// side only; the dry is the audio exactly as this DSP received it.
-//
-// Linear crossfade, not equal-power. Dry and wet here are the *same* signal
-// with different gain envelopes, so they sum coherently and a 3 dB law would
-// bulge to +3 dB in the middle of the knob. The linear law holds unity for a
-// compressor doing nothing and is also what the wrapper's own dry/wet uses.
-//
-// The dry is delayed to match the wet's lookahead. Without it the blend is a
-// comb filter with up to 50 ms of offset — the one thing parallel compression
-// must not do, and the reason the wrapper keeps a latency buffer for its
-// version of this control.
+// Linear crossfade (dry and wet are coherent), dry delayed by the lookahead.
 
 dryWetMix = (par(i, Nch, de.delay(maxLookaheadSamples, lookaheadDelay)), si.bus(Nch))
           : ro.interleave(Nch, 2)
           : par(i, Nch, blend)
 with {
-    // si.smoo is a one-pole whose fixed point is 0.001/(1-0.999) evaluated in
-    // single precision, and that lands 1.7e-5 short of 1 rather than on it.
-    // Taken literally, Dry/Wet at 100% would leave the untouched input mixed
-    // in at -95 dB for as long as the plugin runs. Inaudible, but "compressor
-    // only" ought to mean it, and it is the kind of residue that shows up as
-    // an unexplained null-test failure years later. Scaling the control by a
-    // hair and clamping puts the top of the travel exactly on 1; the 0.01%
-    // this shifts the middle of the knob by is far below the resolution of
-    // the control itself. The bottom needs no such help - the same one-pole
-    // decays to a true zero, so 0% is already an exact bypass.
+    // si.smoo settles slightly below 1; this makes 100% exactly wet.
     dw = min(1, drywet * 1.0001);
 
     blend(d, w) = d * (1 - dw) + w * dw;
 };
 
-//======================= process =======================
-// Temporary 2-in front end. `_,_ <: si.bus(4)` fans out as [L, R, L, R], so
-// the engine's sidechain pair receives a copy of the audio and the plugin
-// still reports the 2 inputs src/DistrhoPluginInfo.h insists on. Every
-// sidechain path stays live and testable; only the source is stubbed.
-//
-// To open the real inputs once DPF has a sidechain port group, replace the
-// inner `si.bus(Nch) <: compressorSC` with `compressorSC`, do the same for
-// `si.bus(Nch) <: scListenPath`, and widen the outer split to hand the dry tap
-// the audio pair only.
-
 //======================= Sidechain listen =======================
-// What the detector hears, made audible: the same mix and filter as
-// detTarget, in the same mid/side domain, decoded back for listening. The
-// internal side leaves out the feedback gain - that is the compressor's own
-// reduction, not something the filter is shaping. Delayed by the lookahead
-// so switching Listen does not move the audio in time.
+// What the detector hears (mix + filter, without feedback gain), decoded and
+// delayed by the lookahead.
 
 scListenPath = si.bus(2 * Nch)
              : (msEnc, msEnc)
@@ -689,9 +457,14 @@ scListenPath = si.bus(2 * Nch)
              : msDec
              : par(i, Nch, de.delay(maxLookaheadSamples, lookaheadDelay));
 
-// Listen takes over after the Dry/Wet blend, so the blend never mixes the
-// sidechain in with the dry.
+// Listen replaces the output after the Dry/Wet blend.
 listenSelect = ro.interleave(Nch, 2) : par(i, Nch, select2(scListen));
+
+//======================= process =======================
+// 2 inputs for now (DPF has no sidechain port group): the sidechain pair is fed
+// a copy of the audio. To use real sidechain inputs, replace
+// `si.bus(Nch) <: compressorSC` with `compressorSC`, same for scListenPath, and
+// give the dry tap the audio pair only.
 
 process = si.bus(Nch)
        <: ((si.bus(Nch) <: (si.bus(Nch), (si.bus(Nch) <: compressorSC)) : dryWetMix),
