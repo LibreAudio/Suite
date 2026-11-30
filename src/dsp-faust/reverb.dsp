@@ -10,12 +10,8 @@ import("stdfaust.lib");
 // Musical hall reverb in the Lexicon 480L / Bricasti M7 lineage — a tuned
 // machine, not a room model.
 //
-// Three stages. An early reflection section, then TWO late tails running in
-// parallel — an 8x8 FDN in the Bricasti lineage and a Griesinger loop in the
-// Lexicon one — crossfaded against each other by a single Tail Blend control.
-// The two tails share one set of parameters: Decay, Size, Bass Multiply and
-// the rest each drive both tanks at once, so Blend changes which machine you
-// are listening to without changing what you asked it for.
+// Two stages. An early reflection section, then a late tail: a Griesinger
+// loop in the Lexicon lineage.
 //
 //======================== early reflections ==================================
 // Topology: sparse tap pattern -> allpass diffusion.
@@ -131,67 +127,13 @@ NAP = 4;
 // so its top end sits at the measured smoothest point.
 GMAX = 0.62;
 
-//======================== tail: the tank =====================================
-// An 8x8 feedback delay network — the Jot/Stautner-Puckette structure, which is
-// the Bricasti lineage. Eight delay lines, an orthogonal (Hadamard) feedback
-// matrix, and one loss filter per line. Topology gets you maybe 40% of the way
-// to sounding like a hall; the other 60% is in the four blocks below.
-//
-// Line lengths: mutually irregular, spanning about 1:3 shortest to longest.
-// The mean sets echo density and the spread stops the network having strong
-// eigenmodes. Too short and the tail rings metallic; too long and it turns
-// grainy and gated on percussion.
-tdel(i)   = ba.take(i+1, (23.31, 29.83, 34.61, 41.17, 47.53, 55.09, 63.71, 72.89));
-
-// Independent modulation rate per line. Independence is the whole point: a
-// correlated wobble across all eight lines just detunes the tail as a block,
-// whereas independent drift keeps the eigenmodes from ever settling, which is
-// what stops a sustained note ringing. This is the single biggest difference
-// between a good FDN and one that sounds like very tidy convolution. Lexicon
-// modulates deep enough to hear as chorus, Bricasti far more subtly; the depth
-// control spans both.
-tmrate(i) = ba.take(i+1, (0.113, 0.171, 0.229, 0.283, 0.347, 0.419, 0.487, 0.571));
-
-// Tried and rejected: an allpass inside each delay line, the usual remedy for
-// a sparse FDN. Measured with Abel-Huang normalised echo density, this network
-// already reaches fully diffuse (Gaussian) at 75 ms, and adding the in-loop
-// allpasses moved that curve by nothing at all — while folding their delay
-// into the T60 gain cost 5 points of decay-time accuracy. Eight lines over a
-// 23-73 ms spread are enough on their own. For scale, re.dattorro_rev measured
-// on the same metric does not reach that density until 331 ms.
-
-// Input diffuser for the tail feed. At Tail Feed 0 the tank is fed raw input,
-// which an FDN alone does not make dense fast enough — the first ~40 ms would
-// be audibly sparse. This fills it in. At Tail Feed 1 the ER stage has already
-// done the job, so the diffuser is mostly redundant there.
-tdifL(i)  = ba.take(i+1, (1.13, 2.31, 4.79, 7.53));
-tdifR(i)  = ba.take(i+1, (1.27, 2.63, 5.31, 8.17));
-NTDIF = 4;
-NLINE = 8;
-
-// Injection and output patterns. Rather than feeding L into some lines and R
-// into others, every line gets both channels at a different balance — line i
-// sits at its own angle in the stereo field. The two patterns are orthogonal
-// (sum of cos*sin over the eight angles is zero), so L and R stay decorrelated,
-// and unlike a pair of Hadamard rows no line is ever left unfed by a centred
-// source. The output angles run in the opposite order, so which line dominates
-// the left output is unrelated to which one the left input drove hardest.
-inA(i)  = cos(ma.PI/NLINE * (i + 0.5));
-inB(i)  = sin(ma.PI/NLINE * (i + 0.5));
-outA(i) = cos(ma.PI/NLINE * (NLINE-1-i + 0.5));
-outB(i) = sin(ma.PI/NLINE * (NLINE-1-i + 0.5));
-
-// Sum of cos^2 over the eight angles is NLINE/2, so both patterns normalise by
-// the same factor to keep the tank at unity.
-IONORM = 1.0 / sqrt(NLINE/2.0);
-
 // Shape/Spread, the Lexicon pair. Spread sets how long the reverb takes to
 // build; Shape sets the contour of that build, from an explosive attack that
 // decays immediately to a slow bloom that sustains for the Spread period.
 //
 // The mechanism is input-side: it shapes the injection into the tank, not the
 // tank, so the output envelope is the injection envelope convolved with the
-// tank's own response. That is why one idea serves both tails.
+// tank's own response.
 //
 // The obvious implementation — a tapped delay summed into one injection point,
 // with the tap GAINS forming the contour — is a trap. Summing N delayed copies
@@ -214,26 +156,24 @@ IONORM = 1.0 / sqrt(NLINE/2.0);
 // the warp stays finite.
 SHAPEP(sh) = pow(6.0, 1.0 - 1.5*sh);   // Shape 0 -> 6, 0.67 -> 1, 1 -> 0.41
 
-// Arrival order across the eight lines. Deliberately NOT monotonic in the line
-// index: line i also carries stereo angle i, so ordering arrivals by index
-// would make the early part of the build come from the left and the late part
-// from the right. Pairing each line with its mirror — 0 with 7, 3 with 4 —
-// keeps every moment of the buildup centred.
-shu(i) = ba.take(i+1, (0.000001, 0.285714, 0.571429, 0.857143,
-                       1.0,      0.714286, 0.428571, 0.142857));
-
-// The loop version, four injection points paired the same way.
+// Arrival order across the loop's four injection points. Deliberately NOT
+// monotonic in the point index: point k also carries stereo angle k, so
+// ordering arrivals by index would make the early part of the build come from
+// the left and the late part from the right. Pairing each point with its
+// mirror — 0 with 3, 1 with 2 — keeps every moment of the buildup centred.
 gtu(k)  = ba.take(k+1, (0.000001, 0.666667, 1.0, 0.333333));
+
+// Every injection point gets both channels at its own angle in the stereo
+// field. Sum of cos^2 over the four angles is 2, so the pattern normalises by
+// 1/sqrt(2) to keep the injection at unity.
 gcos(k) = cos(ma.PI/4 * (k + 0.5));
 gsin(k) = sin(ma.PI/4 * (k + 0.5));
 GIONORM = 1.0 / sqrt(2.0);
 
 //======================== tail: the loop =====================================
-// A second, completely independent tail running in parallel with the FDN: the
-// Griesinger loop, which is the Lexicon 480L/224 lineage rather than the
-// Bricasti one. Where the FDN scatters energy across eight lines and reads the
-// ends, this circulates one signal around a single long path built from series
-// allpasses and delays, and reads the output from SEVEN TAPS INSIDE the loop.
+// The Griesinger loop, the Lexicon 480L/224 lineage. It circulates one signal
+// around a single long path built from series allpasses and delays, and reads
+// the output from SEVEN TAPS INSIDE the loop.
 // That last part is the whole trick: taking the output from within the
 // circulation rather than from its end is why a 480L seems to arrive from
 // every direction at once instead of from a point. It flatters everything,
@@ -252,9 +192,12 @@ gapA1  = 16.31; gdelA1 = 82.43; gapA2 = 38.71; gdelA2 = 67.53;
 gapB1  = 21.17; gdelB1 = 76.19; gapB2 = 47.23; gdelB2 = 59.87;
 GLOOPMS = 409.44;                        // the two halves summed, for the T60 maths
 
-// Input diffuser for the loop, its own, irregular against the ER stage's.
+// Input diffuser for the tail feed, irregular against the ER stage's. At Tail
+// Feed 0 the loop is fed raw input, and this fills in the sparse first tens of
+// milliseconds; at Tail Feed 1 the ER stage has already done most of that job.
 gdifL(i) = ba.take(i+1, (0.97, 2.11, 4.13, 6.89));
 gdifR(i) = ba.take(i+1, (1.09, 2.47, 4.61, 7.31));
+NGDIF = 4;
 
 // Seven taps per output, read from inside the loop. Each offset is shorter
 // than the delay it reads from, so all of them share that delay's buffer and
@@ -263,9 +206,7 @@ gdifR(i) = ba.take(i+1, (1.09, 2.47, 4.61, 7.31));
 // tank; the alternating signs break up the comb structure the same way the
 // early reflection tables do.
 NGTAP = 7;
-// The 1/sqrt(N) is the arithmetic; the second factor is measured, and trims
-// the loop to the same output level as the FDN. That match is what lets Tail
-// Blend crossfade between the two tanks without the level moving.
+// The 1/sqrt(N) is the arithmetic; the second factor is a measured level trim.
 GTAPNORM = 1.0 / sqrt(NGTAP) * 0.69;
 
 //======================== dimension ==========================================
@@ -295,14 +236,12 @@ MAXTAPMS = 130;
 MAXPDMS  = 250;
 MAXAPMS  = 16;
 
-MAXTLINEMS = 80;
-MAXMODMS   = 3;
+MAXMODMS = 3;
 
 MAXTAPD   = int(MAXTAPMS * MAXSIZE * MAXSR / 1000.0) + 2;
 MAXPDD    = int(MAXPDMS  * MAXSR / 1000.0) + 2;
 MAXAPD    = int(MAXAPMS  * MAXSIZE * MAXSR / 1000.0) + 2;
-MAXTLINED = int((MAXTLINEMS * MAXSIZE + MAXMODMS + 4) * MAXSR / 1000.0) + 2;
-MAXTDIFD  = int(10 * MAXSR / 1000.0) + 2;
+MAXGDIFD  = int(10 * MAXSR / 1000.0) + 2;
 MAXGDELD  = int(90 * MAXSIZE * MAXSR / 1000.0) + 2;
 MAXGAPD   = int((50 * MAXSIZE + MAXMODMS + 4) * MAXSR / 1000.0) + 2;
 MAXSHPD   = int(500 * MAXSR / 1000.0) + 2;
@@ -332,10 +271,10 @@ er_bot(x)     = er_group(hgroup("[1]Bottom", x));
 er_meters(x)  = top_group(hgroup("[1] ER Meters", x));
 io_group(x)   = rev_group(hgroup("[2] Input/Output", x));
 in_group(x)   = io_group(hgroup("[0] Input", x));
-// The Tail section carries twelve controls, so it is a vgroup of two hgroups
+// The Tail section carries eleven controls, so it is a vgroup of two hgroups
 // rather than one long row. The split is by kind, not simply down the middle:
-// the top row is routing and time — what the tanks listen to, which tank, how
-// long, how big, and how the onset is shaped — and the bottom row is tone and
+// the top row is routing and time — what the tank listens to, how long, how
+// big, and how the onset is shaped — and the bottom row is tone and
 // texture. That keeps Bass Multiply, Bass Freq and HF Damping together, since
 // all three do the same job of making the decay frequency-dependent, and it
 // keeps Shape and Spread next to the Decay and Size they work against.
@@ -393,14 +332,6 @@ with {
     // mean that at high Feed the ER knobs colour the tail as well.
     tailfeed = tail_top(hslider("[5] Tail Feed [unit:%] [style:knob] [symbol:tail_feed]", 0, 0, 100, 1)) / 100 : smoo(0.5);
 
-    // Which of the two tanks you are hearing. 0% is the FDN alone, 100% the
-    // loop alone, and everything between is an equal-power crossfade — the two
-    // tails are decorrelated and trimmed to the same output level, so this
-    // changes character without changing loudness. It picks which tank you hear;
-    // how loud the pair sits against the early reflections is Tail Level's job,
-    // over in the output section.
-    tblend = 1; //tail_top(hslider("[1] Tail Blend [unit:%] [style:knob] [symbol:tail_blend]", 100, 0, 100, 1)) / 100 : smoo(1.0);
-
     decay = tail_top(hslider("[2] Decay [unit:s] [scale:log] [style:knob] [symbol:decay]",
                                1.8, 0.2, 20, 0.01)) : smoo(2.2);
 
@@ -416,7 +347,7 @@ with {
     bassfreq = tail_bot(hslider("[1] Bass Freq [unit:Hz] [scale:log] [style:knob] [symbol:bass_freq]",
                                   400, 100, 1000, 1)) : smoo(350);
 
-    // Air absorption: the loop loses treble on every pass, so HF decay is
+    // Air absorption: the tank loses treble on every pass, so HF decay is
     // always shorter than mid decay, never longer.
     hfdamp = tail_bot(hslider("[2] HF Damping [unit:Hz] [scale:log] [style:knob] [symbol:hf_damp]",
                                 4000, 1000, 20000, 1)) : smoo(5500) : min(0.45 * ma.SR);
@@ -426,13 +357,9 @@ with {
     moddepth = tail_bot(hslider("[4] Mod Depth [unit:%] [style:knob] [symbol:mod_depth]",
                                   35, 0, 100, 1)) / 100 * MAXMODMS : smoo(0.35 * MAXMODMS);
 
-    // How smeared each tank is. One knob, but it does rather more to the loop
-    // than to the FDN: in the FDN it drives only the input diffuser, whereas in
-    // the loop it also sets the coefficient of all four allpasses inside the
-    // circulation. Sweeping it and measuring both, the FDN bottoms out at 0.70
-    // and improves only slightly above; the loop keeps improving, and needs
-    // 0.75 before its echo density reaches the fast regime. So the shared
-    // default sits at the loop's requirement, which costs the FDN nothing.
+    // How smeared the tank is. It drives the input diffuser and also sets the
+    // coefficient of all four allpasses inside the circulation. Measured, the
+    // loop needs 0.75 before its echo density reaches the fast regime.
     density = tail_bot(hslider("[5] Density [style:knob] [unit:%] [symbol:density]",
                                  50, 0, 100, 1)) /100 : smoo(0.75) : *(GMAX);
 
@@ -446,7 +373,7 @@ with {
 
     // --- input ---
     // Both cuts sit on the wet path only, so they shape what the taps and the
-    // tanks are fed rather than only what comes out — which is why they belong
+    // tank are fed rather than only what comes out — which is why they belong
     // at the input end of the strip even though the dry signal never sees them.
     // The de-esser's own control sits alongside them; it runs ahead of both, so
     // its detector always compares two full-bandwidth bands and the amount of
@@ -573,19 +500,15 @@ with {
     //          |                             |                           |
     //       erstage ------------------> ER out * erlevel                 |
     //          |                                                         |
-    //          +--> feedmix ----> tdiffuse --> tank  --+                 |
-    //          |                                       +--- * taillevel  |
-    //          +--> loopfeedmix -> gdiffuse -> gtank --+                 |
+    //          +--> feedmix --> gdiffuse --> gtank --> * taillevel       |
     //                                    |                               |
     //                              width --> eq --> duck <--------------+
     //                                                        |
     //                                            * wetgain + dry * drygain
     //
-    // Both tails read the same Feed knob and the same parameter set; the tank
-    // and gtank outputs are crossfaded by Tail Blend before Tail Level scales
-    // the pair. The bus arithmetic below carries ten signals at its widest:
-    // three copies of the ER output (one for the output sum, one per tank feed)
-    // and two of the pre-delayed input.
+    // The bus arithmetic below carries six signals at its widest: two copies of
+    // the ER output (one for the output sum, one for the tank feed) and the
+    // pre-delayed input.
     dry = par(i, 2, *(drygain));
 
     // Everything up to and including the input filters. Named because it is
@@ -606,13 +529,13 @@ with {
     // every dial position — the added signal is pure side.
     //
     // That cancellation is a property of this stage, NOT of the plugin output.
-    // Everything downstream — the 2x2 tap matrix, both tanks — mixes L and R
+    // Everything downstream — the 2x2 tap matrix, the tank — mixes L and R
     // asymmetrically, so side energy arriving here comes back partly as mid:
     // measured with the dry muted, the output's mono sum rises about 3 dB
     // between Wet 0 and Wet 100. The dry path is untouched either way, since it
     // hangs off the plugin input and never reaches this stage.
     //
-    // Sitting here rather than at the output is deliberate: both tanks and the
+    // Sitting here rather than at the output is deliberate: the tank and the
     // tap matrix are fed the widened signal, so the reverb inherits the width
     // instead of having it painted on afterwards.
     //
@@ -633,16 +556,15 @@ with {
     // The reverb proper, from the taps through to the EQ.
     wetbody = _,_ <: (erstage, si.bus(2))
         : fanout
-        : si.bus(2), feedmix, loopfeedmix
-        : si.bus(2), (tdiffuse(tdifL), tdiffuse(tdifR) : tank)
-                   , (gdiffuse(gdifL), gdiffuse(gdifR) : gtank)
-        : sumthree
+        : si.bus(2), feedmix
+        : si.bus(2), (gdiffuse(gdifL), gdiffuse(gdifR) : gtank)
+        : sumtwo
         : stereoWidth(width)
         : par(i, 2, eq);
 
     // incutd fans out three ways: through the pre-delay and the whole reverb,
     // and separately to the sidechain. The duck is applied last of all, so it
-    // pulls down the finished tail rather than starving the tanks — a tank fed
+    // pulls down the finished tail rather than starving the tank — a tank fed
     // a ducked signal would still be ringing with what it was given seconds
     // ago, which is not what ducking is for.
     wet = incutd <: (predelayed : wetbody), keymono : duckapply : par(i, 2, *(wetgain));
@@ -650,27 +572,19 @@ with {
     keymono(a, b) = (a + b) * 0.5;
 
     // erL,erR,srcL,srcR -> one copy of the ER for the output, and one (ER,src)
-    // pair for each tail to crossfade between. The ER stage itself is computed
-    // once, upstream of here.
-    fanout(e1, e2, s1, s2) = e1, e2, e1, e2, s1, s2, e1, e2, s1, s2;
+    // pair for the tail feed to crossfade between. The ER stage itself is
+    // computed once, upstream of here.
+    fanout(e1, e2, s1, s2) = e1, e2, e1, e2, s1, s2;
 
-    // Tail Blend is equal-power, because the two tails are mutually
-    // decorrelated: summing them at sqrt weights holds the total energy flat
-    // across the knob. Tail Level then scales the blended pair as one, so
-    // moving Blend never changes how loud the late half sits.
-    //
     // The two stages are named before they are summed so the meters can read
     // each one on its own; `attach` forces the meter to be computed without it
     // reaching the audio.
-    sumthree(e1, e2, t1, t2, g1, g2) = outL, outR
+    sumtwo(e1, e2, g1, g2) = outL, outR
     with {
-        kf = sqrt(max(0, 1 - tblend));
-        kg = sqrt(tblend);
-
         erL = e1 * erlevel;
         erR = e2 * erlevel;
-        tlL = (t1*kf + g1*kg) * taillevel;
-        tlR = (t2*kf + g2*kg) * taillevel;
+        tlL = g1 * taillevel;
+        tlR = g2 * taillevel;
 
         outL = attach(attach(erL + tlL, erL : meterdb : er_meterL),
                       tlL : meterdb : tail_meterL);
@@ -687,28 +601,14 @@ with {
     // rather than derived, at the ER stage's default settings; pushing ER Size
     // or Damping hard will shift it a little, since those change how much of
     // the source survives the tap stage.
-    ERFEEDNORM = 1.29;
+    FEEDNORM = 1.43;
     feedmix(el, er2, sl, sr) = el*ke + sl*ks, er2*ke + sr*ks
     with {
-        ke = sqrt(tailfeed) * ERFEEDNORM;
+        ke = sqrt(tailfeed) * FEEDNORM;
         ks = sqrt(max(0, 1 - tailfeed));
     };
 
-    tdiffuse(d) = seq(i, NTDIF, fi.allpass_fcomb(MAXTDIFD, ms2samp(d(i)), -density));
-
-    // The Feed knob is shared, but each tank needs its own match constant: the
-    // two tanks weight the same two source signals differently — the
-    // loop puts two shelves and two lowpasses in every trip against the FDN's
-    // one of each, so it is darker per pass and the darker ER leg lands on it
-    // differently. Measured separately for that reason.
-    LOOPFEEDNORM = 1.43;
-    loopfeedmix(el, er2, sl, sr) = el*ke + sl*ks, er2*ke + sr*ks
-    with {
-        ke = sqrt(tailfeed) * LOOPFEEDNORM;
-        ks = sqrt(max(0, 1 - tailfeed));
-    };
-
-    gdiffuse(d) = seq(i, NTDIF, fi.allpass_fcomb(MAXTDIFD, ms2samp(d(i)), -density));
+    gdiffuse(d) = seq(i, NGDIF, fi.allpass_fcomb(MAXGDIFD, ms2samp(d(i)), -density));
 
     //---- early reflections ----
     erstage = ermatrix : diffuse(apL), diffuse(apR) : par(i, 2, *(ernorm));
@@ -741,60 +641,12 @@ with {
     };
 
     //---- the tank ----
-    tank(l, r) = (par(i, NLINE, +(inj(i)) : line(i)) : mixmatrix) ~ si.bus(NLINE)
-               : outmix
-    with {
-        // One arrival per line. Both channels are read from the same two delay
-        // buffers at eight different offsets, so the whole Shape section costs
-        // two delay lines rather than eight.
-        inj(i) = (de.fdelay(MAXSHPD, ti, l) * inA(i)
-                + de.fdelay(MAXSHPD, ti, r) * inB(i)) * IONORM
-        with {
-            // log of a literal folds at compile time, so this is one exp per
-            // line rather than a pow.
-            ti = ms2samp(tspread * exp(tshape * log(shu(i))));
-        };
-
-        // Delay, then the loss filter that sets how long this pass survives.
-        line(i) = de.fdelay5(MAXTLINED, dlen) : loss
-        with {
-            dsec = tdel(i) * tsize / 1000.0;
-            dlen = ms2samp(tdel(i) * tsize
-                           + moddepth * os.osci(tmrate(i) * modrate));
-
-            // Per-pass loop gain: mid band from the T60, then a low shelf that
-            // raises the DC gain to whatever gives Decay * Bass Multiply down
-            // there, then a one-pole for treble absorption.
-            gmid = exp(-LN1000 * dsec / decay);
-            lfb  = exp(-LN1000 * dsec / decay * (1.0/bassmult - 1.0));
-            loss = fi.lowpass(1, hfdamp)
-                 : fi.low_shelf1_l(lfb, bassfreq)
-                 : *(gmid);
-
-            // Stability is structural here, not tuned: the lowpass never
-            // exceeds unity and a first-order shelf's maximum gain is exactly
-            // its DC gain, so the loop magnitude is bounded by
-            // max(gmid * lfb, gmid) — that is gmid^(1/bassmult) or gmid, both
-            // below 1 for any positive Decay and any positive Bass Multiply.
-            // No combination of knob positions can run away.
-        };
-
-        mixmatrix = ro.hadamard(NLINE) : par(i, NLINE, *(1.0 / sqrt(NLINE)));
-
-        // Both output channels are drawn from all eight lines. Taking L and R
-        // from one line each is the cheap option and sounds narrow.
-        outmix = par(i, NLINE, _ <: *(outA(i) * IONORM), *(outB(i) * IONORM))
-               :> _,_;
-    };
-
-    //---- the loop ----
     gtank(l, r) = ((body ~ project) : keep : taps)
     with {
         // Four injection points round the loop rather than two, so Shape has
         // four arrival times to work with instead of a useless two. Each point
-        // takes both channels at its own angle in the stereo field — the same
-        // scheme the FDN uses — rather than L into one half and R into the
-        // other, which would tie the buildup order to the stereo image.
+        // takes both channels at its own angle in the stereo field rather than
+        // L into one half and R into the other, which would tie the buildup order to the stereo image.
         ginj(k) = (de.fdelay(MAXSHPD, gti, l) * gcos(k)
                  + de.fdelay(MAXSHPD, gti, r) * gsin(k)) * GIONORM
         with {
@@ -828,8 +680,9 @@ with {
         mod2 = ms2samp(moddepth * os.osci(1.31 * modrate));
 
         // Per-segment loop gain, so the four gains multiply out to exactly the
-        // T60 the knob asks for. Same structural stability argument as the FDN:
-        // every factor round the loop is below unity at every frequency.
+        // T60 the knob asks for. Stability is structural: the lowpass never
+        // exceeds unity and a first-order shelf's maximum gain is its DC gain,
+        // so every factor round the loop is below unity at every frequency.
         ggain(msec) = exp(-LN1000 * msec * tsize / 1000.0 / decay);
 
         // Two shelves per trip, so each supplies half the total bass boost.
@@ -961,7 +814,7 @@ with {
 // deliberate and it is what "sidechain from after the input filters" buys.
 //
 // The REDUCTION is applied as late as possible, on the wet signal after the
-// EQ. Ducking the tanks' input instead would not work: a tank integrates what
+// EQ. Ducking the tank's input instead would not work: a tank integrates what
 // it was fed over seconds, so it would go on ringing with material from before
 // the duck began, and the gain change would arrive smeared across the whole
 // tail rather than on it.
