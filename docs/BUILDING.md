@@ -50,7 +50,8 @@ sudo pacman -S cmake dbus libgl libx11 libxcursor libxext libxrandr
 #### Debian / Ubuntu
 
 ```sh
-sudo apt install cmake libdbus-1-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxext-dev libxrandr-dev
+sudo apt install cmake faust g++ libdbus-1-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxext-dev libxrandr-dev pipx
+pipx install faustdoctor
 ```
 
 ### Fedora
@@ -111,6 +112,10 @@ cmake \
 # Build options
 
 These extra CMake flags are available as a way to customize the build:
+
+- `FAUSTDR`
+
+Location to `faustdr` executable.
 
 - `LIBREAUDIO_BLOCK_SIZE`
 

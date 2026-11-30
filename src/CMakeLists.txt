@@ -226,14 +226,18 @@ function(las_add_plugin LABEL)
   endif()
 
   set(EXTRA_DSP_LIBS)
+  set(EXTRA_UI_LIBS)
+
   if("${DSP_FILE_CONTENTS}" MATCHES "\ndeclare graph \"analyzer\";\n")
     list(APPEND EXTRA_DSP_LIBS las-kiss-fft)
+  endif()
+  if("${DSP_FILE_CONTENTS}" MATCHES "\ndeclare graph \".*\";\n" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND EXTRA_DSP_LIBS rt)
+    list(APPEND EXTRA_UI_LIBS rt)
   endif()
   if("${LABEL}" STREQUAL "leveler")
     list(APPEND EXTRA_DSP_LIBS las-rnnoise)
   endif()
-
-  set(EXTRA_UI_LIBS)
 
   set(DSP_CPP_FILE custom/${LABEL}-dsp.cpp)
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${DSP_CPP_FILE}")
@@ -255,6 +259,17 @@ function(las_add_plugin LABEL)
         ${CMAKE_CURRENT_BINARY_DIR}/common_output-parameters.hpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-parameters.hpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}/config.h
+        # used for presets, all need to be present before build starts
+        ${CMAKE_CURRENT_BINARY_DIR}/compressor-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/deesser-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/delay-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/djFilter-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/glueBus-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/limiter-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/mbComp5-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/reverb-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/springReverb-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/vocalDoubler-parameters.hpp
       FILES_DSP
         ${DSP_CPP_FILE}
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.cpp
