@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="Libre Audio Suite" width="100%">
+<img src="docs/assets/LAS_Logo+Wordmark.png" alt="Libre Audio Suite" width="70%">
 
 ## A toolbox of 20+ beautiful sounding free and open source audio plugins
 
@@ -16,6 +16,13 @@
 **Libre Audio** develops professional-grade, free & open-source audio processors for content creators, musicians, and engineers.
 
 The **Libre Audio Suite** is a set of essential everyday-use audio plugins for mixing and mastering an album, a podcast or an audio installation.
+
+## About us
+
+Our plugins and processors feature carefully crafted DSP by [Klaus Scheuermann](https://4ohm.de/) and [Filipe Coelho](https://falktx.berlin/) with ♥ in Berlin.
+
+## Follow us
+[libreaudio.org](https://libreaudio.org) · [mastodon](https://chaos.social/@libreaudio)
 
 ## Easy and Expert
 
@@ -47,9 +54,6 @@ the same everywhere.
 
 Pre-release, no downloads yet. We aim for v1.0 end of Febuary 2027
 
-## Follow us
-[libreaudio.org](https://libreaudio.org) · [mastodon](https://chaos.social/@libreaudio)
-
 ## Building
 
 See [docs/BUILDING.md](docs/BUILDING.md).
@@ -65,18 +69,12 @@ That said feel free to checkout [docs/CODE-OVERVIEW.md](docs/CODE-OVERVIEW.md) f
 
 See [docs/FAQ.md](docs/FAQ.md).
 
-## About us
-
-Our plugins and processors feature carefully crafted DSP by [Klaus Scheuermann](https://4ohm.de/) and [Filipe Coelho](https://falktx.berlin/) with ♥ in Berlin.
-
-Supported by the [Prototype Fund](https://www.prototypefund.de/).
-
-## Licence
+## License
 
 GPL-3.0-or-later
 
 ---
 
 <div align="center">
-<sub>The typeface used in the branding is <a href="https://www.fontshare.com/fonts/chillax">Chillax</a> by Manushi Parikh, Indian Type Foundry, under the ITF Free Font License.</sub>
+<sub>Supported by the <a href="https://www.prototypefund.de/">Prototype Fund</a>.<br> The typeface used in the branding is <a href="https://www.fontshare.com/fonts/chillax">Chillax</a> by Manushi Parikh, Indian Type Foundry, under the ITF Free Font License.</sub>
 </div>
