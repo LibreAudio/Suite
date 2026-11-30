@@ -14,10 +14,9 @@ jobs:
     steps:
       - name: Install git
         run: |
-          apt-get update -qq && apt-get install -yqq --no-install-recommends ca-certificates curl git git-lfs openssl
+          apt-get update -qq && apt-get install -yqq --no-install-recommends ca-certificates curl git openssl
       - uses: actions/checkout@v6
         with:
-          lfs: true
           submodules: recursive
       - uses: distrho/dpf-cmake-action@v1
         with:
@@ -34,7 +33,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          lfs: true
           submodules: recursive
       - uses: distrho/dpf-cmake-action@v1
         env:
@@ -57,7 +55,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          lfs: true
           submodules: recursive
       - uses: distrho/dpf-cmake-action@v1
         with:
@@ -70,7 +67,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          lfs: true
           submodules: recursive
       - uses: distrho/dpf-cmake-action@v1
         with:
