@@ -90,6 +90,17 @@ private:
         drawReferenceBackground<R>();
 
         // slider
+       #if 1 // single line
+        strokeWidth(radius);
+        for (float x = m.border + m.margin, limit = m.width - m.border - m.margin; x < limit; x += m.padding)
+        {
+            beginPath();
+            moveTo(x, y);
+            lineTo(x + m.padding, y);
+            strokeColor(rainbow(x / limit).withAlpha(lit ? 1.f : 0.85f));
+            stroke();
+        }
+       #else // dotted line
         for (float x = m.border + m.margin, limit = m.width - m.border - m.margin; x < limit; x += m.padding)
         {
             beginPath();
@@ -97,6 +108,7 @@ private:
             fillColor(rainbow(x / limit).withAlpha(lit ? 1.f : 0.85f));
             fill();
         }
+       #endif
 
         // name and value
         if (y > m.height * 0.5f)
