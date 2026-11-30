@@ -91,8 +91,7 @@ using LimterExpertPageWidget = StaticBottomAlignedContainerWidget<
 
 // --------------------------------------------------------------------------------------------------------------------
 
-class LimiterCentralAreaWidget final : public CentralAreaWidget<EasyPageWidget, LimterExpertPageWidget>,
-                                       private ButtonEventHandler::Callback
+class LimiterCentralAreaWidget final : public CentralAreaWidget<EasyPageWidget, LimterExpertPageWidget>
 {
     using BaseWidget = CentralAreaWidget<EasyPageWidget, LimterExpertPageWidget>;
     using ButtonWidget = TextButtonWidget<Reference::Height<30, Reference::Widgets::TopBarButton>, kCornerNone>;
@@ -113,16 +112,9 @@ class LimiterCentralAreaWidget final : public CentralAreaWidget<EasyPageWidget, 
         addGraphWidget<FloatingLineSliderWidget>(kFaustParameterThreshold, kParamThreshold.min / kPaddedMinimumScale),
     };
 
-    const std::shared_ptr<ButtonWidget> fRangeButton {
-        new ButtonWidget(this, 0, "Range Test Button")
-    };
-
 public:
     LimiterCentralAreaWidget(LabWidget* const parent)
-        : BaseWidget(parent)
-    {
-        fRangeButton->setCallback(this);
-    }
+        : BaseWidget(parent) {}
 
     Size<uint> getGraphSize() const noexcept final
     {
@@ -134,44 +126,6 @@ public:
         );
 
         return Size<uint>(getWidth() - m.border * 2, getHeight() - space);
-    }
-
-private:
-    int scale = 0;
-
-    void buttonClicked(SubWidget*, int) final
-    {
-        scale = (scale + 1) % 3;
-        float start;
-
-        switch (scale)
-        {
-        case 0:
-            start = -24.f;
-            break;
-        case 1:
-            start = -12.f;
-            break;
-        case 2:
-            start = -6.f;
-            break;
-        default:
-            return;
-        }
-
-        const float min = start - start / kPaddedMinimumScale;
-        setGraphRange(min, start, kParamThreshold.max);
-    }
-
-    void onPositionChanged(const PositionChangedEvent& ev) final
-    {
-        BaseWidget::onPositionChanged(ev);
-
-        const LabMetrics<R> m { this };
-
-        fRangeButton->setAbsolutePos(
-            ev.pos.getX() + (m.margin + m.border),
-            ev.pos.getY() + (m.margin + m.border));
     }
 };
 
