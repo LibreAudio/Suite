@@ -15,8 +15,6 @@
 
 **Libre Audio** develops professional-grade, free & open-source audio processors for content creators, musicians, and engineers.
 
-Our plugins and processors feature carefully crafted DSP by a small team with ♥ in Berlin.
-
 The **Libre Audio Suite** is a set of essential everyday-use audio plugins for mixing and mastering an album, a podcast or an audio installation.
 
 ## Easy and Expert
@@ -67,9 +65,9 @@ That said feel free to checkout [docs/CODE-OVERVIEW.md](docs/CODE-OVERVIEW.md) f
 
 See [docs/FAQ.md](docs/FAQ.md).
 
-## Who made this
+## About us
 
-Created with ♥ in Berlin by [Klaus](https://4ohm.de/) and [falktx](https://falktx.berlin/).
+Our plugins and processors feature carefully crafted DSP by [Klaus Scheuermann](https://4ohm.de/) and [Filipe Coelho](https://falktx.berlin/) with ♥ in Berlin.
 
 Supported by the [Prototype Fund](https://www.prototypefund.de/).
 
