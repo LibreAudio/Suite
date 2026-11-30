@@ -7,78 +7,32 @@ declare unique_id "LArv";
 
 import("stdfaust.lib");
 
-// Musical hall reverb in the Lexicon 480L / Bricasti M7 lineage — a tuned
-// machine, not a room model.
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+
+
+// Musical hall reverb with two stages:
+// early reflections (sparse taps -> allpass diffusion), then a
+// Griesinger loop tail.
 //
-// Two stages. An early reflection section, then a late tail: a Griesinger
-// loop in the Lexicon lineage.
-//
-//======================== early reflections ==================================
-// Topology: sparse tap pattern -> allpass diffusion.
-//
-//   Neither the 480L nor the M7 computes a room. Both use a hand-tuned sparse
-//   tap pattern followed by a diffusion network, and the character difference
-//   between them is mostly how much diffusion sits after the taps. The 480L
-//   lets you hear the individual reflections (its "Reflections" patterns are
-//   literal tap tables); the M7's early section is smeared until the discrete
-//   events disappear into a bloom. So the Diffusion control here is the main
-//   character axis, and both ends of its travel have to sound good.
-//
-//   Taps are the pattern and the distance cue; diffusion is the texture. Doing
-//   it in that order keeps the tap timing as the ER envelope, which is what
-//   gives the sound a size. (Diffusing first and tapping after also works, but
-//   the taps stop being audible as structure.)
-//
-// Stereo: a full 2x2 matrix. L->L, R->R, L->R and R->L each get their OWN tap
-//   set, so a mono source arrives decorrelated at the two outputs and the image
-//   opens up instead of collapsing to the centre. If the direct and cross sets
-//   were mirror images the whole thing would sum to mono.
-//
-// Tap-time choice: irregular spacing, no small integer ratios, nothing closer
-//   than ~6 ms inside one set. Regular spacing is what makes a multi-tap ER
-//   ring metallically — it is a comb filter with extra steps. Tap polarity is
-//   the other free variable, and it costs nothing: flipping a sign moves the
-//   comb structure without touching the reflection envelope at all. Both are
-//   fitted rather than chosen by ear; see the tap tables below.
-//
-// Damping: taps are summed in three time blocks, each with its own one-pole
-//   lowpass, later blocks darker. Per-tap filters would be more correct and
-//   cost 4x more; grouped in three the difference is inaudible. This
-//   progressive darkening does more for "musical" than any tap-time tweak —
-//   it is air absorption without modeling air.
-//
-// No modulation in this stage, deliberately. Modulated early taps smear the
-//   pitch of transients. Both reference units modulate the tail, not the
-//   early section.
+// Early reflections:
+// - Full 2x2 tap matrix: L->L, R->R, L->R and R->L each have their own tap set,
+//   so a mono source arrives decorrelated at both outputs.
+// - Taps are summed in three time blocks, each with its own lowpass, later
+//   blocks darker (cheap air absorption).
+// - Diffusion is the main character axis: 0 = discrete
+//   reflections, 1 = smeared bloom.
+// - No modulation.
 
 process = reverb;
 
 //======================== tap tables =========================================
-// Times in ms, gains linear. Four independent sets, one per matrix path.
-// Sets A and B (the direct paths) carry matched total energy, as do C and D
-// (the cross paths), so the image stays balanced.
-//
-// The gain envelopes are hand-drawn — a smooth decay, which is what sets the
-// shape of the reflection cloud. The tap TIMES and POLARITIES are not: they
-// were fitted offline (scratch script, simulated annealing) to minimise the
-// 1/12-octave-smoothed magnitude ripple of each output channel, evaluated at
-// Spread 0, 0.7 and 1.0 at once so the flatness survives the whole knob.
-//
-// This is the part of the design worth being careful about. Allpass diffusion
-// is magnitude-flat by construction — measured, the ripple is identical at
-// Diffusion 0 and Diffusion 1 — so nothing downstream can undo tap-pattern
-// coloration. It has to be fixed here or not at all. The two sets that share
-// an output are fitted jointly; flattening each one alone just leaves them
-// interfering with each other, which was measured too.
-//
-// What the fit actually bought, measured on the built DSP with the damping
-// tilt detrended out: broadband ripple barely moved, 1.1-1.4 dB down to
-// 1.0-1.2 dB, but the deep narrow notches — the part that reads as metallic —
-// went from -7 to -12 dB down to -2 to -3 dB. The notches were the point.
-//
-// First and last tap of each set are pinned: the first is the onset, and the
-// L/R offset between them is a deliberate image cue; the last sets how long
-// the early section runs before the tail takes over.
+// Times in ms, gains linear, one set per matrix path. Direct sets (A, B) and
+// cross sets (C, D) carry matched energy. Gain envelopes are a hand-drawn
+// decay; times and polarities are fitted to minimise the 1/12-octave magnitude
+// ripple per output across ER Spread. Allpass diffusion is magnitude-flat, so
+// tap coloration can only be fixed here. First and last taps are pinned
+// (onset / L-R offset, and ER length).
 
 NTAP = 12;
 
@@ -106,129 +60,70 @@ tD(i) = ba.take(i+1, (14.30, 28.62, 44.68, 53.87, 60.61, 68.48,
 gD(i) = ba.take(i+1, (0.85,  0.78,  0.66, -0.61,  0.50,  0.45,
                      -0.37, -0.34,  0.29, -0.22,  0.20,  0.14));
 
-// Diffuser delays in ms. Kept short on purpose: a Schroeder
-// allpass with its coefficient at 0 degenerates into a plain delay, so a long
-// chain would shove the whole reflection pattern later as Diffusion is turned
-// down — measured at 30 ms with Dattorro's tank values, which is a distance
-// change, not a texture change. With a ~10 ms chain the reflection pattern
-// starts at its tabulated time everywhere except the knob's extreme zero,
-// where it runs 10 ms late and the reflections are bare anyway. Left and right
-// sums are close but not equal, so the two channels stay decorrelated without
-// the image leaning to one side.
+// ER diffuser delays in ms. Kept short (~10 ms total) because an allpass at
+// coefficient 0 is a plain delay, so a long chain would shift the reflections
+// later as Diffusion goes down. L and R differ slightly for decorrelation.
 apL(i) = ba.take(i+1, (0.71, 1.39, 2.87, 4.61));
 apR(i) = ba.take(i+1, (0.79, 1.51, 3.07, 4.87));
 NAP = 4;
 
-// Ceiling on the allpass coefficient. Measured, not guessed: sweeping it and
-// watching the crest factor of the reflection cloud, smearing improves up to
-// about 0.62 and then reverses — past that the chain's feedforward term is
-// loud enough to re-concentrate the energy into a bright slap at the front of
-// the cloud, so "more diffusion" starts sounding like less. The knob is scaled
-// so its top end sits at the measured smoothest point.
+// Allpass coefficient ceiling: above ~0.62 the feedforward term
+// re-concentrates energy into a slap at the front of the cloud.
 GMAX = 0.62;
 
-// Shape/Spread, the Lexicon pair. Spread sets how long the reverb takes to
-// build; Shape sets the contour of that build, from an explosive attack that
-// decays immediately to a slow bloom that sustains for the Spread period.
-//
-// The mechanism is input-side: it shapes the injection into the tank, not the
-// tank, so the output envelope is the injection envelope convolved with the
-// tank's own response.
-//
-// The obvious implementation — a tapped delay summed into one injection point,
-// with the tap GAINS forming the contour — is a trap. Summing N delayed copies
-// of one signal is a comb filter, which is the same coloration the early
-// reflection tables were fitted to avoid, and no amount of downstream
-// diffusion removes it. So instead each injection point gets exactly ONE
-// arrival, and Shape warps the arrival TIMES rather than weighting gains.
-// Nothing is ever summed with a delayed copy of itself, the injected energy is
-// identical at every Shape setting, and the level cannot move.
-//
-// The warp is t = Spread * u^p over u in [0,1]. Because the u values span the
-// closed interval, the first arrival is always at 0 and the last always at
-// Spread, whatever p does: the reverb never fails to start, and Spread always
-// means what it says. Shape only redistributes what happens in between. At p
-// large everything crowds to the front, which is the explosive attack; at p = 1
-// arrivals are evenly spaced, a linear build to a plateau; below 1 they bunch
-// toward the end and the reverb blooms late.
-//
-// The first u is a hair above zero rather than zero itself, so that log(u) in
-// the warp stays finite.
+//======================== shape / spread =====================================
+// Spread sets how long the tail takes to build, Shape the contour of that
+// build. Each injection point into the tank gets exactly one delayed arrival,
+// and Shape warps the arrival times (t = Spread * u^p) rather than weighting
+// tap gains, so nothing is summed with a delayed copy of itself (no comb
+// filtering) and the injected energy is constant. The first arrival is always
+// at 0 and the last at Spread; large p crowds arrivals to the front (explosive
+// attack), p < 1 bunches them late (bloom). The first u is just above 0 so
+// log(u) stays finite.
 SHAPEP(sh) = pow(6.0, 1.0 - 1.5*sh);   // Shape 0 -> 6, 0.67 -> 1, 1 -> 0.41
 
-// Arrival order across the loop's four injection points. Deliberately NOT
-// monotonic in the point index: point k also carries stereo angle k, so
-// ordering arrivals by index would make the early part of the build come from
-// the left and the late part from the right. Pairing each point with its
-// mirror — 0 with 3, 1 with 2 — keeps every moment of the buildup centred.
+// Arrival order across the four injection points. Point k also carries stereo
+// angle k, so mirrored points (0/3, 1/2) are paired to keep the build centred.
 gtu(k)  = ba.take(k+1, (0.000001, 0.666667, 1.0, 0.333333));
 
-// Every injection point gets both channels at its own angle in the stereo
-// field. Sum of cos^2 over the four angles is 2, so the pattern normalises by
-// 1/sqrt(2) to keep the injection at unity.
+// Each injection point takes both channels at its own stereo angle.
+// Sum of cos^2 over the four angles is 2, hence 1/sqrt(2).
 gcos(k) = cos(ma.PI/4 * (k + 0.5));
 gsin(k) = sin(ma.PI/4 * (k + 0.5));
 GIONORM = 1.0 / sqrt(2.0);
 
 //======================== tail: the loop =====================================
-// The Griesinger loop, the Lexicon 480L/224 lineage. It circulates one signal
-// around a single long path built from series allpasses and delays, and reads
-// the output from SEVEN TAPS INSIDE the loop.
-// That last part is the whole trick: taking the output from within the
-// circulation rather than from its end is why a 480L seems to arrive from
-// every direction at once instead of from a point. It flatters everything,
-// which is exactly its reputation.
-//
-// Figure-of-eight: half A feeds half B feeds half A, one circulating path, but
-// the left input is injected at A's entry and the right at B's, so the tank is
-// not simply fed a mono sum — the two halves stay tilted toward their own
-// channel while still sharing one loop.
-//
-// Both halves: a modulated allpass, a delay, loss, a second allpass, a delay,
-// loss. The modulation sits on the first allpass of each half rather than on
-// the delays, which is where Lexicon put it and is the source of the shimmer.
+// Griesinger figure-of-eight loop: half A feeds half B feeds half A. Each half
+// is modulated allpass -> delay -> loss -> allpass -> delay -> gain. The output
+// is read from seven taps inside the loop rather than from its end, which is
+// what makes the tail seem to arrive from every direction.
 
 gapA1  = 16.31; gdelA1 = 82.43; gapA2 = 38.71; gdelA2 = 67.53;
 gapB1  = 21.17; gdelB1 = 76.19; gapB2 = 47.23; gdelB2 = 59.87;
-GLOOPMS = 409.44;                        // the two halves summed, for the T60 maths
+GLOOPMS = 409.44;                        // one full trip, for the T60 maths
 
-// Input diffuser for the tail feed, irregular against the ER stage's. At Tail
-// Feed 0 the loop is fed raw input, and this fills in the sparse first tens of
-// milliseconds; at Tail Feed 1 the ER stage has already done most of that job.
+// Input diffuser for the tail feed. Densifies the onset when the tank is fed
+// raw input (Tail Feed 0).
 gdifL(i) = ba.take(i+1, (0.97, 2.11, 4.13, 6.89));
 gdifR(i) = ba.take(i+1, (1.09, 2.47, 4.61, 7.31));
 NGDIF = 4;
 
-// Seven taps per output, read from inside the loop. Each offset is shorter
-// than the delay it reads from, so all of them share that delay's buffer and
-// the tap count is free. Left leans on half B and right on half A, with a
-// couple of crossed taps each so neither output is simply one half of the
-// tank; the alternating signs break up the comb structure the same way the
-// early reflection tables do.
+// Seven taps per output. Each offset is shorter than the delay it reads, so
+// the taps share that delay's buffer. Left leans on half B, right on half A,
+// with a few crossed taps; alternating signs break up comb structure.
 NGTAP = 7;
-// The 1/sqrt(N) is the arithmetic; the second factor is a measured level trim.
-GTAPNORM = 1.0 / sqrt(NGTAP) * 0.69;
+GTAPNORM = 1.0 / sqrt(NGTAP) * 0.69;    // 0.69: measured level trim
 
 //======================== dimension ==========================================
-// The Dimension D lifted from chorus.dsp — the Roland SDD-320. Delay, rate and
-// depth are fixed to the hardware because the SDD-320 has no knobs for them,
-// only the four buttons, which step depth. Measured on a 1 kHz tone the four
-// give a peak pitch deviation of 1.1 / 2.2 / 3.3 / 4.4 cents — far shallower
-// than a Juno chorus, which is why it has no wobble of its own to fight the
-// reverb's own modulation. Re-measured in this build by zero-crossing analysis
-// of the modulated copy against a 1 kHz tone: 1.09 / 2.18 / 3.27 / 4.36 cents,
-// at a side level constant to within 0.11 dB across the four. The buttons step
-// width, not loudness.
-DIM_DELAY      = 0.005;    // s, fixed delay centre (1024-stage BBD, ~100 kHz clock)
-DIM_RATE       = 0.5;      // Hz, fixed LFO, same for all four buttons
-DIM_DEPTH_BASE = 0.0002;   // 0.2 ms peak deviation on button 1
-DIM_DEPTH_STEP = 0.0002;   // +0.2 ms per button, up to 0.8 ms on button 4
+// Roland SDD-320 style widener: fixed delay, rate and depth; the macro steps
+// depth. Peak pitch deviation is ~1.1 cents per 0.2 ms of depth.
+DIM_DELAY      = 0.005;    // s, delay centre
+DIM_RATE       = 0.5;      // Hz, LFO
+DIM_DEPTH_BASE = 0.0002;   // 0.2 ms peak deviation at mode 1
+DIM_DEPTH_STEP = 0.0002;   // +0.2 ms per mode step
 
 //======================== sizing =============================================
-// Faust needs literal max delay lengths, so they are budgeted for the worst
-// case: longest tap * largest Size at 192 kHz. All taps read the same source
-// signal, so the compiler allocates one ring buffer per input channel and
-// reads it at 24 offsets — the tap count costs no extra memory.
+// Max delay lengths, budgeted for the longest time at the largest Size at 192 kHz.
 
 MAXSR    = 192000;
 MAXSIZE  = 2.0;
@@ -245,24 +140,20 @@ MAXGDIFD  = int(10 * MAXSR / 1000.0) + 2;
 MAXGDELD  = int(90 * MAXSIZE * MAXSR / 1000.0) + 2;
 MAXGAPD   = int((50 * MAXSIZE + MAXMODMS + 4) * MAXSR / 1000.0) + 2;
 MAXSHPD   = int(500 * MAXSR / 1000.0) + 2;
-MAXDIMD   = int(0.010 * MAXSR) + 2;      // 5 ms centre + 0.8 ms of sweep, with room
+MAXDIMD   = int(0.010 * MAXSR) + 2;
 
 // 3*ln(10): converts a T60 in seconds into a per-pass loop gain.
 LN1000 = 6.9077553;
 
 ms2samp(t) = t * ma.SR / 1000.0;
 
-// si.smooth's state starts at zero, so a plain `: si.smoo` ramps a control up
-// from 0 over the first ~20 ms. Harmless on a gain, but on Size it collapses
-// every tap to zero delay and slaps, and on Damping it starts the lowpass at
-// 0 Hz and mutes. Smoothing the offset from the default value instead leaves
-// the smoother at rest when nothing has been touched.
+// Smooths the offset from a default value, so the smoother starts at rest
+// instead of ramping up from 0 (which would collapse Size or mute a lowpass).
 smoo(dflt, x) = (x - dflt) : si.smoo : +(dflt);
 
 //======================== the reverb =========================================
 
-// Rows: ER beside Tail, Input/Output, then the hidden EQ bands and meters. Defined at file
-// scope so the de-esser and ducker can share the Input and Output groups.
+// UI layout. File scope so the de-esser and ducker can share these groups.
 rev_group(x)  = vgroup("REVERB", x);
 top_group(x)  = rev_group(hgroup("[0] Top", x));
 er_group(x)   = top_group(vgroup("[0] ER", x));
@@ -271,20 +162,11 @@ er_bot(x)     = er_group(hgroup("[1]Bottom", x));
 er_meters(x)  = top_group(hgroup("[1] ER Meters", x));
 io_group(x)   = rev_group(hgroup("[2] Input/Output", x));
 in_group(x)   = io_group(hgroup("[0] Input", x));
-// The Tail section carries eleven controls, so it is a vgroup of two hgroups
-// rather than one long row. The split is by kind, not simply down the middle:
-// the top row is routing and time — what the tank listens to, how long, how
-// big, and how the onset is shaped — and the bottom row is tone and
-// texture. That keeps Bass Multiply, Bass Freq and HF Damping together, since
-// all three do the same job of making the decay frequency-dependent, and it
-// keeps Shape and Spread next to the Decay and Size they work against.
+// Tail: top row is routing and time, bottom row is tone and texture.
 tail_group(x) = top_group(vgroup("[2] TAIL", x));
 tail_top(x)   = tail_group(hgroup("[0]Time", x));
 tail_bot(x)   = tail_group(hgroup("[1]Tone", x));
 tail_meters(x) = top_group(hgroup("[3] TAIL Meters", x));
-// Three EQ stages, each one a column of its own. The stage's identity is the
-// group label, so the controls inside it only need to say which parameter
-// they are.
 hidden_group(x) = rev_group(hgroup("[9] Hidden", x));
 eq_group(x)   = hidden_group(x);
 eq_b1(x)      = eq_group(vgroup("[0] Bell 1", x));
@@ -302,13 +184,10 @@ with {
     predelay = in_group(hslider("[4] Pre-delay [unit:ms] [style:knob] [symbol:predelay] ",
                                 5, 0, 250, 1)) : si.smoo;
 
-    // Scales every tap time and every diffuser delay. This is the distance
-    // cue: the first tap moves from ~6 ms (intimate) to ~23 ms (large hall).
+    // Scales every tap time and ER diffuser delay (distance cue).
     size = er_top(hslider("[1] ER Size [style:knob] [symbol:er_size]",
                             1.0, 0.5, MAXSIZE, 0.1)) : smoo(1.0);
 
-    // 0 = bare taps, 480L-style discrete reflections, good on drums.
-    // 1 = fully smeared bloom, M7-style, good on vocals and strings.
     diffusion = er_top(hslider("[2] ER Diffusion [style:knob] [unit:%] [symbol:er_diffusion]",
                                  50, 0, 100, 1)) /100 : smoo(0.6) : *(GMAX);
 
@@ -316,20 +195,13 @@ with {
     damp = er_bot(hslider("[3] ER Damping [unit:Hz] [scale:log] [style:knob] [symbol:er_damping]",
                             4000, 800, 20000, 1)) : smoo(7000) : min(0.45 * ma.SR);
 
-    // How much of each input reaches the opposite output. At 0 a hard-panned
-    // source keeps its reflections on its own side; turning it up spreads the
-    // pattern across the image.
+    // Level of the cross paths (L->R, R->L).
     spread = er_bot(hslider("[4] ER Spread [unit:%] [style:knob] [symbol:er_spread]",
                               70, 0, 100, 1)) / 100 : smoo(0.70);
 
     // --- tail controls ---
-    // What the tank listens to. At 0 the tail is driven by the (pre-delayed,
-    // tone-shaped) input directly and is independent of the ER stage — 480L-ish
-    // separation, and ER Level no longer affects tail level. At 1 it is driven
-    // by the ER output, so the tail inherits the tap pattern and the diffusion
-    // and the two sections read as one continuous event, which is the more
-    // M7-like behaviour. The coupling is the point of the control, but it does
-    // mean that at high Feed the ER knobs colour the tail as well.
+    // What the tank is fed: 0 = pre-delayed input (independent of the ER
+    // stage), 1 = ER output (tail continues the reflections).
     tailfeed = tail_top(hslider("[5] Tail Feed [unit:%] [style:knob] [symbol:tail_feed]", 0, 0, 100, 1)) / 100 : smoo(0.5);
 
     decay = tail_top(hslider("[2] Decay [unit:s] [scale:log] [style:knob] [symbol:decay]",
@@ -338,17 +210,13 @@ with {
     tsize = tail_top(hslider("[3] Size [style:knob] [symbol:tail_size]",
                                1.5, 0.5, MAXSIZE, 0.1)) : smoo(1.0);
 
-    // Decay time below Bass Freq, as a multiple of Decay. Above 1 the low end
-    // rings on after the mids have gone, which is most of what "large hall"
-    // means to a listener — it is the 480L's Bass Multiply, and one of the two
-    // or three controls that actually earn the word musical.
+    // Decay below Bass Freq, as a multiple of Decay.
     bassmult = tail_bot(hslider("[0] Bass Multiply [style:knob] [unit:*] [symbol:bass_mult]",
                                   1.4, 0.25, 2.5, 0.01)) : smoo(1.4);
     bassfreq = tail_bot(hslider("[1] Bass Freq [unit:Hz] [scale:log] [style:knob] [symbol:bass_freq]",
                                   400, 100, 1000, 1)) : smoo(350);
 
-    // Air absorption: the tank loses treble on every pass, so HF decay is
-    // always shorter than mid decay, never longer.
+    // Per-pass treble loss; HF decay is always shorter than mid decay.
     hfdamp = tail_bot(hslider("[2] HF Damping [unit:Hz] [scale:log] [style:knob] [symbol:hf_damp]",
                                 4000, 1000, 20000, 1)) : smoo(5500) : min(0.45 * ma.SR);
 
@@ -357,70 +225,41 @@ with {
     moddepth = tail_bot(hslider("[4] Mod Depth [unit:%] [style:knob] [symbol:mod_depth]",
                                   35, 0, 100, 1)) / 100 * MAXMODMS : smoo(0.35 * MAXMODMS);
 
-    // How smeared the tank is. It drives the input diffuser and also sets the
-    // coefficient of all four allpasses inside the circulation. Measured, the
-    // loop needs 0.75 before its echo density reaches the fast regime.
+    // Coefficient of the input diffuser and of the four in-loop allpasses.
     density = tail_bot(hslider("[5] Density [style:knob] [unit:%] [symbol:density]",
                                  50, 0, 100, 1)) /100 : smoo(0.75) : *(GMAX);
 
-    // Spread is the time scale and Shape the contour; Shape does nothing at all
-    // with Spread at 0, which is exactly the relationship the pair has on a
-    // 480L, and is why 0 is the default — it leaves the tank's own onset alone.
+    // Shape has no effect with Spread at 0.
     tshape = tail_top(hslider("[4] Shape [style:knob] [unit:%] [symbol:tail_shape]",
                                 40, 0, 100, 1)) / 100 : smoo(0.5) : SHAPEP;
     tspread = tail_top(hslider("[5] Spread [unit:ms] [style:knob] [symbol:tail_spread]",
                                  50, 0, 500, 1)) : si.smoo;
 
     // --- input ---
-    // Both cuts sit on the wet path only, so they shape what the taps and the
-    // tank are fed rather than only what comes out — which is why they belong
-    // at the input end of the strip even though the dry signal never sees them.
-    // The de-esser's own control sits alongside them; it runs ahead of both, so
-    // its detector always compares two full-bandwidth bands and the amount of
-    // de-essing does not drift as LP moves.
+    // Wet-path cuts, ahead of the taps and the tank.
     lowcut = in_group(hslider("[2] HP [unit:Hz] [scale:log] [style:knob] [symbol:lowcut]",
                               40, 20, 1000, 1));
     highcut = in_group(hslider("[3] LP [unit:Hz] [scale:log] [style:knob] [symbol:highcut]",
                                8000, 1000, 20000, 1)) : min(0.45 * ma.SR);
 
     // --- dimension ---
-    // One macro blends continuously from SDD-320 mode 1 to mode 2 while
-    // raising the added anti-phase wet signal from 0 to 100%. Smooth both
-    // together; the default of 0 leaves the stage bypassed.
+    // One macro: sweeps mode 1 -> 2 depth and raises the added side signal
+    // from 0 to 100%. 0 bypasses the stage.
     dimmacro = in_group(hslider("[5] Dimension [unit:%] [style:knob] [symbol:dim]",
                                 20, 0, 100, 1)) / 100 : smoo(0.0);
     dimsel = 1 + dimmacro;
     dimwet = dimmacro;
 
     // --- eq ---
-    // On the wet path, after everything else: two bells, then a linear tilt.
-    // The bells are fi.svf, the same TPT state variable structure the de-esser's
-    // shelf uses, built for coefficients that move every sample. At 0 dB it
-    // collapses its mix to (1,0,0), so a flat bell is a true bypass rather than
-    // an allpass sitting in the path adding phase shift for nothing.
-    //
-    // The tilt is a constant-slope line on log frequency, pivoting at Tilt
-    // Freq: positive Tilt brightens (boosts highs, cuts lows), negative darkens.
-    // It is fi.spectral_tilt, a pole/zero ladder over LinF0..LinF1, so the line
-    // is straight across the band rather than bending into a shelf at the
-    // corners.
-    //   alpha is the slope in nepers/neper, +-0.4 at +-12 dB (~+-2.4 dB/oct).
-    //   spectral_tilt is A(alpha)*(f/LinF0)^alpha in-band, so (LinF0/freq)^alpha
-    //   alone leaves a fixed offset; Koff (dB) cancels A(alpha) so the curve
-    //   crosses 0 dB exactly at freq. Koff is a polynomial fit against this
-    //   exact design (LinF0/LinF1/order) over alpha in [-0.4,0.4], err < 0.01 dB.
-    //   LinF1 sits below Nyquist at 44.1 kHz; a pole above Nyquist makes
-    //   spectral_tilt blow up.
-    //
-    // Wet only. The dry path hangs off the plugin input and never reaches here,
-    // so this shapes the reverb without touching the source — which is the
-    // point of putting an EQ inside a reverb rather than after it.
-    //
-    // Every parameter is smoothed, so a band can be swept while listening
-    // without zipper.
-    //
-    // The bells keep symbols 1 and 2 and the tilt takes 6, since a symbol is an
-    // identity that host automation binds to.
+    // Wet only: two bells, then a tilt. fi.svf bells pass through untouched at
+    // 0 dB. The tilt is fi.spectral_tilt, a constant slope on log frequency
+    // pivoting at Tilt Freq (positive brightens).
+    //   alpha: slope, +-0.4 at +-12 dB (~+-2.4 dB/oct).
+    //   Koff (dB) cancels spectral_tilt's in-band gain A(alpha) so the curve
+    //   crosses 0 dB at the pivot; polynomial fit for this LinF0/LinF1/order,
+    //   err < 0.01 dB over alpha in [-0.4, 0.4].
+    //   LinF1 stays below Nyquist at 44.1 kHz, otherwise spectral_tilt blows up.
+    
     eqq1 = 1; //eq_b1(hslider("[0] Q [scale:log] [style:knob] [symbol:eq_q_1]", 1.0, 0.2, 8, 0.01)) : smoo(1.0);
     eqf1 = 250; //eq_b1(hslider("[1] Freq [unit:Hz] [scale:log] [style:knob] [symbol:eq_freq_1]", 250, 20, 20000, 1)) : smoo(400) : min(0.45 * ma.SR);
     eqg1 = -2; //eq_b1(hslider("[2] Gain [unit:dB] [style:knob] [symbol:eq_gain_1]", -2, -18, 18, 0.1)) : smoo(0.0);
@@ -445,24 +284,20 @@ with {
        : tilt;
 
     // --- output ---
-    // Mid/side trim on the wet signal only. It lands here rather than in the
-    // Tail section because it acts on the early reflections too.
+    // Mid/side width of the wet signal (ER and tail).
     width = out_group(hslider("[2] Stereo Width [unit:%] [style:knob] [symbol:stereo_width]",
                               100, 0, 200, 1)) / 100 : smoo(1.0);
 
-    // Global balance: centre passes dry and wet at unity. Moving toward Wet
-    // attenuates only dry; moving toward Dry attenuates only the finished wet
-    // signal. Centre preserves the previous default balance (Dry at 0 dB).
+    // Centre passes dry and wet at unity; toward Wet attenuates dry, toward
+    // Dry attenuates wet.
     drywet = out_group(hslider("[3] Dry-Wet [unit:%] [style:knob] [symbol:drywet][label:Dry-Wet][accentcolor:01][easy]
         [tooltip: At centre both dry and wet pass at full level. Toward Dry reduces wet; toward Wet reduces dry.]",
         0, -100, 100, 1)) / 100 : si.smoo;
-    // Clamp the smoothed control at the ends so single-precision smoothing
-    // cannot leave a faint residual signal when a path should be muted.
+    // Overshoot slightly and clamp so the ends mute fully.
     balance = max(-1, min(1, drywet * 1.0001));
     drygain = 1 - max(0, balance);
     wetgain = 1 + min(0, balance);
 
-    // Independent stage volumes stay ahead of the global wet gain.
     erlevel = er_bot(hslider("[5] ER Volume [unit:dB] [style:knob] [symbol:er_level]",
                                 -6, -60, 12, 0.1)) : ba.db2linear : si.smoo;
     er_meterL = er_meters(vbargraph("[0] ER L [unit:dB] [symbol:er_meter_l]", -60, 12));
@@ -474,24 +309,10 @@ with {
     tail_meterL = tail_meters(vbargraph("[0] Tail L [unit:dB] [symbol:tail_meter_l]", -60, 12));
     tail_meterR = tail_meters(vbargraph("[1] Tail R [unit:dB] [symbol:tail_meter_r]", -60, 12));
 
-    // Post-fader metering: each meter shows what its stage is actually putting
-    // into the mix, so pulling a fader down moves its own meter. Both sit ahead
-    // of Stereo Width, which is a trim on the summed wet signal rather than
-    // part of either stage. Floored at the bottom of the fader range so meter
-    // and fader read the same scale. The release is slow enough to be legible
-    // on a reverb tail rather than following every grain of it.
+    // Post-fader stage meters, floored at the fader minimum, slow release.
     meterdb = an.amp_follower_ar(0.003, 0.3) : max(ba.db2linear(-60)) : ba.linear2db;
 
     // --- signal path ---
-    // The de-esser comes first, ahead of the cuts and the pre-delay, so its
-    // detector always compares two full-bandwidth bands. Behind the cuts it
-    // would be measuring a high band that High Cut had already thinned, and the
-    // amount of de-essing would drift as that knob moved.
-    //
-    // incutd is then shared two ways: it feeds the reverb, and it is the
-    // ducker's sidechain. Everything downstream of it hangs off one signal, so
-    // Pre-delay and the two cuts move the whole reverb together.
-    //
     //   in --> hfLimit --> cuts = incutd --+---------------- key (mono) --+
     //                        |             |                             |
     //                  pre-delay --> dimension                           |
@@ -505,50 +326,20 @@ with {
     //                              width --> eq --> duck <--------------+
     //                                                        |
     //                                            * wetgain + dry * drygain
-    //
-    // The bus arithmetic below carries six signals at its widest: two copies of
-    // the ER output (one for the output sum, one for the tank feed) and the
-    // pre-delayed input.
     dry = par(i, 2, *(drygain));
 
-    // Everything up to and including the input filters. Named because it is
-    // used twice: it feeds the reverb, and it is also the ducker's sidechain.
-    // Taking the key from here rather than from the plugin input means HP and
-    // LP shape what the ducker listens to — park LP low and a bright source
-    // stops triggering it — which is the point of keying post-filter.
+    // De-esser, then the cuts. Feeds the reverb and the ducker's key.
     incutd = hfLimit : par(i, 2, incut);
 
-    // The key is tapped BEFORE the pre-delay, so the duck follows the source
-    // rather than a delayed copy of it.
     predelayed = par(i, 2, de.fdelay(MAXPDD, ms2samp(predelay))) : dimension;
 
-    // Fed a mono sum, and its one modulated copy goes to L in anti-phase to R.
-    // That puts the whole wet signal in the side channel: it widens without
-    // putting anything in the centre. Measured at this stage's own output the
-    // mono sum is unchanged to four decimal places at every Wet setting and
-    // every dial position — the added signal is pure side.
-    //
-    // That cancellation is a property of this stage, NOT of the plugin output.
-    // Everything downstream — the 2x2 tap matrix, the tank — mixes L and R
-    // asymmetrically, so side energy arriving here comes back partly as mid:
-    // measured with the dry muted, the output's mono sum rises about 3 dB
-    // between Wet 0 and Wet 100. The dry path is untouched either way, since it
-    // hangs off the plugin input and never reaches this stage.
-    //
-    // Sitting here rather than at the output is deliberate: the tank and the
-    // tap matrix are fed the widened signal, so the reverb inherits the width
-    // instead of having it painted on afterwards.
-    //
-    // The signal passing through is untouched — the Dimension macro adds the side
-    // content on top rather than crossfading to it, so at 0 the stage is
-    // bit-identical to not being there.
+    // Adds a modulated copy of the mono sum, + on L and - on R: pure side
+    // content on top of the untouched input. Placed before the taps and the
+    // tank so the reverb inherits the width.
     dimension(l, r) = l + wet, r - wet
     with {
         mono  = (l + r) * 0.5;
-        // The macro is already smoothed; modes 1–2 span 0.2–0.4 ms continuously.
         depth = DIM_DEPTH_BASE + (dimsel - 1) * DIM_DEPTH_STEP;
-        // os.osci rather than chorus.dsp's os.osc: same waveform, interpolated,
-        // which is what everything else in this file uses to drive a delay.
         dt    = max(1.0, (DIM_DELAY + os.osci(DIM_RATE) * depth) * ma.SR);
         wet   = de.fdelay(MAXDIMD, dt, mono) * dimwet;
     };
@@ -562,23 +353,16 @@ with {
         : stereoWidth(width)
         : par(i, 2, eq);
 
-    // incutd fans out three ways: through the pre-delay and the whole reverb,
-    // and separately to the sidechain. The duck is applied last of all, so it
-    // pulls down the finished tail rather than starving the tank — a tank fed
-    // a ducked signal would still be ringing with what it was given seconds
-    // ago, which is not what ducking is for.
+    // The key is taken before the pre-delay so the duck follows the source.
+    // The duck is applied to the finished wet signal, not the tank input.
     wet = incutd <: (predelayed : wetbody), keymono : duckapply : par(i, 2, *(wetgain));
 
     keymono(a, b) = (a + b) * 0.5;
 
-    // erL,erR,srcL,srcR -> one copy of the ER for the output, and one (ER,src)
-    // pair for the tail feed to crossfade between. The ER stage itself is
-    // computed once, upstream of here.
+    // erL,erR,srcL,srcR -> ER for the output, plus (ER, src) for the tail feed.
     fanout(e1, e2, s1, s2) = e1, e2, e1, e2, s1, s2;
 
-    // The two stages are named before they are summed so the meters can read
-    // each one on its own; `attach` forces the meter to be computed without it
-    // reaching the audio.
+    // ER + tail, each scaled by its level and metered via `attach`.
     sumtwo(e1, e2, g1, g2) = outL, outR
     with {
         erL = e1 * erlevel;
@@ -594,13 +378,9 @@ with {
 
     incut = fi.highpass(1, lowcut) : fi.lowpass(1, highcut);
 
-    // Equal-power crossfade between the two things the tank can listen to. The
-    // ER leg sits below the source leg for the same input — it carries ernorm,
-    // the tone filters and the damping tilt — so it is made up here, otherwise
-    // the Feed knob would act as a tail volume control. The figure is measured
-    // rather than derived, at the ER stage's default settings; pushing ER Size
-    // or Damping hard will shift it a little, since those change how much of
-    // the source survives the tap stage.
+    // Equal-power crossfade between ER output and source for the tank feed.
+    // FEEDNORM makes up the ER leg's lower level (measured at default ER
+    // settings) so Tail Feed doesn't act as a volume control.
     FEEDNORM = 1.43;
     feedmix(el, er2, sl, sr) = el*ke + sl*ks, er2*ke + sr*ks
     with {
@@ -613,17 +393,14 @@ with {
     //---- early reflections ----
     erstage = ermatrix : diffuse(apL), diffuse(apR) : par(i, 2, *(ernorm));
 
-    // Sum of tap gains squared is ~3.6 per direct set and ~3.05 per cross set;
-    // worst case (Spread at 100%) is sqrt(6.7) of voltage gain on a correlated
-    // input, so trim it back to unity here rather than in the Level knob.
+    // Trims the worst-case correlated gain (ER Spread 100%) back to unity.
     ernorm = 0.39;
 
-    // 2x2 matrix. Each input feeds its own direct set and its own cross set.
+    // 2x2 matrix: each input feeds its own direct and cross set.
     ermatrix(l, r) = erpath(tA, gA, l) + erpath(tD, gD, r) * spread,
                      erpath(tB, gB, r) + erpath(tC, gC, l) * spread;
 
-    // One path: taps split into three time blocks, each block summed and then
-    // damped, later blocks progressively darker.
+    // Taps in three blocks of four, each block lowpassed, later blocks darker.
     erpath(t, g, x) = tapblock(t, g,  0, damp)
                     + tapblock(t, g,  4, damp * 0.72)
                     + tapblock(t, g,  8, damp * 0.5)
@@ -633,8 +410,7 @@ with {
         tap(i) = de.fdelay(MAXTAPD, ms2samp(t(i) * size), x) * g(i);
     };
 
-    // Series allpass chain: turns each discrete tap into an exponentially
-    // densifying cloud without colouring the magnitude response.
+    // Series allpass chain: smears each tap into a cloud, magnitude-flat.
     diffuse(d) = seq(i, NAP, ap(d(i)))
     with {
         ap(msec) = fi.allpass_fcomb(MAXAPD, ms2samp(msec * size), -diffusion);
@@ -643,22 +419,16 @@ with {
     //---- the tank ----
     gtank(l, r) = ((body ~ project) : keep : taps)
     with {
-        // Four injection points round the loop rather than two, so Shape has
-        // four arrival times to work with instead of a useless two. Each point
-        // takes both channels at its own angle in the stereo field rather than
-        // L into one half and R into the other, which would tie the buildup order to the stereo image.
+        // Four injection points around the loop, each with its own Shape
+        // arrival time and stereo angle.
         ginj(k) = (de.fdelay(MAXSHPD, gti, l) * gcos(k)
                  + de.fdelay(MAXSHPD, gti, r) * gsin(k)) * GIONORM
         with {
             gti = ms2samp(tspread * exp(tshape * log(gtu(k))));
         };
 
-        // One trip round: A's allpass, A's delay and loss, A's second allpass,
-        // A's second delay and gain, then the same again through B, and B's
-        // output is what closes the loop. The body hands back the four node
-        // signals alongside the feedback signal so the taps can read from
-        // inside the circulation; `project` throws the four away again before
-        // they reach the feedback input.
+        // One trip round A then B. Returns the feedback signal plus the four
+        // node signals for the taps; `project` keeps only the feedback.
         body(fb) = fbout, sA1, sA2, sB1, sB2
         with {
             sA1   = (fb + ginj(0)) : gap(gapA1, mod1, density);
@@ -674,18 +444,16 @@ with {
         gdel(msec)        = de.fdelay5(MAXGDELD, ms2samp(msec * tsize));
         gap(msec, m, g)   = fi.allpass_fcomb5(MAXGAPD, ms2samp(msec * tsize) + m, -g);
 
-        // Modulation goes on the first allpass of each half, at two unrelated
-        // rates so the halves never drift together.
+        // Modulation on the first allpass of each half, at unrelated rates.
         mod1 = ms2samp(moddepth * os.osci(0.93 * modrate));
         mod2 = ms2samp(moddepth * os.osci(1.31 * modrate));
 
-        // Per-segment loop gain, so the four gains multiply out to exactly the
-        // T60 the knob asks for. Stability is structural: the lowpass never
-        // exceeds unity and a first-order shelf's maximum gain is its DC gain,
-        // so every factor round the loop is below unity at every frequency.
+        // Per-segment gain; the segments multiply out to the requested T60.
+        // Every factor in the loop is <= unity at all frequencies, so it is
+        // stable for any setting.
         ggain(msec) = exp(-LN1000 * msec * tsize / 1000.0 / decay);
 
-        // Two shelves per trip, so each supplies half the total bass boost.
+        // Two shelves per trip, each supplying half the bass boost.
         glfb = exp(-LN1000 * GLOOPMS * tsize / 1000.0 / decay
                    * (1.0/bassmult - 1.0) / 2.0);
         loss(msec) = fi.lowpass(1, hfdamp)
@@ -711,26 +479,15 @@ with {
 
 
 //======================== de-esser ===========================================
-// A high frequency limiter, ported from vocalDoubler.dsp. It sits at the head
-// of the wet path — before the cuts and the pre-delay — so the dry half always
-// passes through untouched and this can never dull the original signal, while
-// its detector still sees the source at full bandwidth.
-//
-// Detection is level-independent, and relative rather than absolute: the input
-// is split into a low ("body") band and a high band, and their envelopes are
-// compared as a ratio — a dB difference — instead of the high band being
-// measured against a fixed level. A quiet "s" in a quiet passage spikes that
-// ratio just as hard as a loud one, so detection does not follow overall
-// loudness the way a plain high-band compressor would.
-//
-// One macro control drives all four parameters. To retune the feel, edit the
-// endpoint pairs below: the first value is what the parameter is at De-Ess 0%,
-// the second at 100%, interpolated linearly in between. Nothing else needs
-// touching. Range being 0 dB at the bottom is what makes 0% a true bypass.
-hfLimSplitAt0  = 5000;  hfLimSplitAt100  = 4500;  // Hz - crossover; lower reaches further down into the "sh" range
-hfLimThreshAt0 =   -2;  hfLimThreshAt100 =   -14; // dB - how far the high band must stick out before it counts
-hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8; //    - how hard the excess is squeezed
-hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - ceiling on total reduction
+// High-frequency limiter at the head of the wet path. Detection is relative:
+// the high band's envelope is compared to the low band's (dB difference), so
+// it responds to sibilance independent of overall level. One macro drives all
+// four parameters, interpolated linearly between the 0% and 100% values below.
+// Range 0 dB at 0% makes it a true bypass.
+hfLimSplitAt0  = 5000;  hfLimSplitAt100  = 4500;  // Hz - crossover
+hfLimThreshAt0 =   -2;  hfLimThreshAt100 =   -14; // dB - high-over-low excess before limiting
+hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8;
+hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - max reduction
 
 lerp(a, b, t) = a + (b - a) * t;
 
@@ -742,56 +499,26 @@ hflim_thresh = lerp(hfLimThreshAt0, hfLimThreshAt100, hflim_amount);
 hflim_ratio  = lerp(hfLimRatioAt0,  hfLimRatioAt100,  hflim_amount);
 hflim_range  = lerp(hfLimRangeAt0,  hfLimRangeAt100,  hflim_amount);
 
-// Stereo, unlike the mono original, and the detection is *linked*: one gain,
-// derived from the mono sum, drives both channels. Two independent detectors
-// would duck the channels by different amounts on the same sibilant and swing
-// the stereo image with every "s".
+// Linked stereo: one detector on the mono sum drives both channels.
 hfLimit(l, r) = attach(outL, reductionDb : hflim_meter), outR
 with {
-    // A real highpass, not `mono - lowpass`. Subtracting a Butterworth lowpass
-    // does not give a Butterworth highpass: B(s)-1 has a single zero at DC, so
-    // the complement rolls off at 6 dB/oct no matter what order the lowpass is,
-    // and it overshoots at the corner. Measured against a 5 kHz split, that
-    // "high band" was only -6 dB at 1 kHz, -0.1 dB at 2 kHz and +4.7 dB at
-    // 5 kHz -- i.e. the detector was fed most of the vowel range plus a
-    // resonant bump, so a plain 2.5 kHz tone pulled 1.9 dB of reduction. The
-    // true 4th-order highpass is -33 dB at 2 kHz and -57 dB at 1 kHz.
-    //
-    // The two bands need not be complementary: nothing reconstructs the signal
-    // from them, they only feed the envelope followers.
+    // Detector bands only (never summed back), so a true 4th-order highpass is
+    // used rather than `mono - lowpass`, which rolls off at only 6 dB/oct.
     mono = (l + r) * 0.5;
     low  = fi.lowpass(4, hflim_split, mono);
     high = fi.highpass(4, hflim_split, mono);
 
-    // Floored at -120 dB: on digital silence the follower reaches exactly 0,
-    // and ba.linear2db(0) is -inf, which would turn the subtraction below into
-    // NaN (-inf - -inf).
+    // Floored at -120 dB so silence can't produce -inf - -inf = NaN.
     env(x) = an.amp_follower_ar(0.001, 0.03, x) : max(ba.db2linear(-120)) : ba.linear2db;
 
     hiDb  = env(high);
     refDb = env(low);
 
-    // dB the high band sticks out above the body band; only the excess over
-    // threshold is limited.
     excess      = max(0, hiDb - refDb - hflim_thresh);
     reductionDb = min(excess * (1 - 1 / hflim_ratio), hflim_range);
 
-    // The reduction is applied as a real high shelf on the full-band signal,
-    // not by re-summing a split. Rebuilding from a 4th-order split as
-    // low + high*gain is a shelf too, but an accidental one: the lowpass and
-    // its complement differ in phase, so away from unity gain they no longer
-    // sum flat and the response ripples around the corner.
-    //
-    // A TPT state variable filter: the structure is designed for exactly this,
-    // coefficients that move every sample. At 0 dB the shelf mix collapses to
-    // (1,0,0), so an idle de-esser passes the signal through untouched -- no
-    // phase shift to comb against the dry path. The cost is one pow and one
-    // sqrt per sample; tan(fc) depends only on hflim_split, so Faust hoists it
-    // out of the sample loop.
-    //
-    // Second order, so gentler than a 3rd-order shelf: at a 5 kHz corner and
-    // -12 dB it is -6.0 dB at the corner and still -1.6 dB down at 3 kHz.
-    // Raise Q to confine the cut closer to the corner.
+    // Reduction is a 2nd-order SVF high shelf on the full-band signal; at 0 dB
+    // it passes the signal through untouched.
     shelf = fi.svf.hs(hflim_split, 0.7, 0 - reductionDb);
 
     outL = l : shelf;
@@ -800,46 +527,16 @@ with {
 
 
 //======================== ducker =============================================
-// One knob. It pushes the finished reverb down while the source is playing and
-// lets it swell back in the gaps — the oldest trick for keeping a long tail
-// from burying the thing that caused it.
-//
-// TWO PLACEMENT DECISIONS, and they point in opposite directions on purpose.
-//
-// The KEY is tapped early, straight after the input filters and before the
-// pre-delay, so the duck follows the source itself. Keying off a pre-delayed
-// copy would make the reverb start ducking late, by exactly the pre-delay.
-// Because the tap is after HP and LP, those two also shape what the ducker
-// hears: pull LP down and a bright source stops triggering it. That is
-// deliberate and it is what "sidechain from after the input filters" buys.
-//
-// The REDUCTION is applied as late as possible, on the wet signal after the
-// EQ. Ducking the tank's input instead would not work: a tank integrates what
-// it was fed over seconds, so it would go on ringing with material from before
-// the duck began, and the gain change would arrive smeared across the whole
-// tail rather than on it.
-//
-// The dry path is untouched — it hangs off the plugin input, upstream of all
-// of this — so the source never ducks itself.
+// One knob: ducks the finished wet signal while the source plays. The key is
+// taken after the input cuts and before the pre-delay; the reduction is
+// applied after the EQ, so the tail itself is ducked rather than the tank's
+// input. The dry path is never ducked.
 duckThreshAt0 = -12;    duckThreshAt100 = -40;    // dB
 duckRatioAt0  = 1.0;    duckRatioAt100  = 8.0;
-duckRangeAt0  = 0;      duckRangeAt100  = 18;     // dB, ceiling on the duck
-duckAttAt0    = 0.005;  duckAttAt100    = 0.002;  // s, fast: catch the onset
-// Release SHORTENS as the knob advances, which is the opposite of the obvious
-// choice and was arrived at by measurement. Lengthening it with Amount seemed
-// natural — deeper duck, gentler return — but it compounds: at 18 dB of duck
-// with a 400 ms release the tail was still 16.4 dB down half a second into a
-// silent gap and 7.1 dB down after a full second, so the reverb never actually
-// came back and the effect read as a mute rather than a duck. Sweeping the
-// release against a gated source, GR remaining 500 ms into a 1 s gap:
-//
-//     release   80ms  120ms  180ms  250ms  400ms
-//     GR left   0.00   0.00   4.17  10.36  16.39  dB
-//
-// Depth while the source plays is 18 dB at every one of those, so release buys
-// nothing on the way down and costs everything on the way back. 150 ms at the
-// top recovers inside a normal gap between phrases while still being far too
-// slow to chatter.
+duckRangeAt0  = 0;      duckRangeAt100  = 18;     // dB, max duck
+duckAttAt0    = 0.005;  duckAttAt100    = 0.002;  // s
+// Release shortens as Amount rises: with deep ducking a long release keeps the
+// tail suppressed through gaps between phrases.
 duckRelAt0    = 0.300;  duckRelAt100    = 0.150;  // s
 
 duck_amount = out_group(hslider("[0] Duck [unit:%] [style:knob] [symbol:duck_amount]",
@@ -852,13 +549,8 @@ duck_range  = lerp(duckRangeAt0,  duckRangeAt100,  duck_amount);
 duck_att    = lerp(duckAttAt0,    duckAttAt100,    duck_amount);
 duck_rel    = lerp(duckRelAt0,    duckRelAt100,    duck_amount);
 
-// Ratio starts at exactly 1.0, so at 0% the (1 - 1/ratio) term is zero, no
-// reduction is computed, and the gain is exactly unity — the stage is a bypass
-// rather than something that merely settles near one.
-//
-// The key arrives already mono-summed, so there is only one detector and one
-// gain for both channels. A ducker with per-channel detectors would move the
-// image every time the source moved in it.
+// Ratio 1.0 at 0% gives exactly unity gain. Key is mono: one gain for both
+// channels.
 duckapply(l, r, k) = attach(l * g, redDb : duck_meter), r * g
 with {
     envDb = an.amp_follower_ar(duck_att, duck_rel, k)
