@@ -10,7 +10,7 @@ declare unique_id "LAuc";
 
 // For some parts of this file, a large language model was involved as a coding assistant.
 // The ideas, the design decisions and the listening behind it are purely human.
-// See our ai policy statement at libreaudio.org
+// More info: https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 Nch = 2;                      // number of channels
 maxRelTime = 1;               // maximum release time in seconds
