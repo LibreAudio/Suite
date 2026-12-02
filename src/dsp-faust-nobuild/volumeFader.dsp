@@ -4,43 +4,26 @@ declare license "GPL-3.0-or-later";
 declare name "Volume Fader";
 declare unique_id "LAvf";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 import("stdfaust.lib");
 
-// N-channel volume fader, -inf .. +12 dB.
-//
-// The bottom of the fader travel is true silence — an exact 0.0 multiplier,
-// not merely a very small one — while every position above it is an ordinary
-// dB gain. Reconciling those two needs a little care, because a dB value can
-// never *be* -inf and a one-pole smoother can never quite *reach* zero.
-//
-// So the gain is built from two smoothed parts:
-//
-//   level  the fader in dB, smoothed in the dB domain so that a move feels
-//          perceptually even (a linear-domain glide would rush the loud end
-//          of the travel and crawl through the quiet end);
-//
-//   open   0 at the bottom detent, 1 anywhere above it, smoothed in the
-//          linear domain and snapped to exactly 0 once it falls below
-//          `silence`. That snap is the only discontinuity in the signal
-//          path. It cannot exceed -128 dBFS even in the worst case, and in
-//          practice it lands near -212 dBFS, because by the time `open` has
-//          decayed that far `level` has also travelled down to dBmin.
-//
-// Multiplying the two means muting fades out over the same ~20 ms as any
-// other fader move, then lands on real zero instead of asymptotically
-// approaching it.
+// N-channel volume fader, -inf .. +12 dB; the bottom detent is an exact 0.0 gain.
+// Gain = level * open:
+//   level  fader in dB, smoothed in the dB domain (perceptually even moves)
+//   open   0 at the bottom detent, 1 above it, smoothed linearly and snapped
+//          to 0 below `silence`, so a mute fades like any move, then lands on zero.
 
 Nch = 2;
 
-// Bottom of the dial. The fader is at -inf here, not at -72 dB; the value
-// only exists so the smoother has somewhere finite to travel to, and it
-// sits low enough that db2linear(dBmin) is inaudible on its own.
+// Bottom of the dial (-inf); a finite target for the smoother.
 dBmin = -60;
 dBmax = 12;
 
-// Below this the fade-out is finished, as far as anything downstream can
-// tell: -140 dB is under one LSB of a 24-bit sample (2^-23). Raising it
-// shortens the tail of a mute, lowering it shrinks the snap.
+// -140 dB, below one 24-bit LSB.
 silence = 1e-7;
 
 fader = hslider("[0][unit:dB]Volume[symbol:volume]", 0, dBmin, dBmax, 0.1);

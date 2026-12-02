@@ -4,11 +4,10 @@ declare license "GPL-3.0-or-later";
 declare name "Transient";
 declare unique_id "LAtd";
 
-// declare drywet "true";
-
-
 // For some parts of this file, a large language model was involved as a coding assistant.
 // The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 import("stdfaust.lib");
 
@@ -68,9 +67,8 @@ with {
 };
 
 // hard clipper
-// The threshold is the ceiling: no sample leaves above it. A quadratic knee
-// bends the signal into it from clipKneeDb below, so the corner is rounded but
-// the ceiling is exact. At 0 dB it is switched out and the signal passes bit-exact.
+// Exact ceiling at the threshold with a quadratic knee from clipKneeDb below.
+// Off (bit-exact) at 0 dB.
 clipThreshDb = uiOutput(hslider("[04]Clip Threshold[style:knob][unit:dB][symbol:clip_threshold][label:Clip][accentcolor:05]
       [tooltip: Ceiling of the output clipper. No sample leaves above it; a small knee rounds off the corner just below. 0 dB = off]",
       0, -6, 0, 0.1));
@@ -78,16 +76,12 @@ clipThreshDb = uiOutput(hslider("[04]Clip Threshold[style:knob][unit:dB][symbol:
 clipKneeDb = 1;
 clipKnee   = ba.db2linear(0 - clipKneeDb);
 
-// Not a plain si.smoo: a smoothed ceiling lags the knob, and on the way down
-// that lag is time spent above the threshold. The ceiling drops with the knob
-// and only glides on the way up. Smoothing 1 - T instead of T boots it at
-// 0 dBFS, so min() hands over the knob's value from the first sample.
+// Ceiling drops instantly with the knob and glides only on the way up.
 clipTRaw = ba.db2linear(clipThreshDb);
 clipT    = min(clipTRaw, 1 - ((1 - clipTRaw) : si.smoo));
 
-// Linear to the knee start s, a parabola from s to e = T + (T - s) that meets
-// T with zero slope, flat at T beyond. The min() only catches float rounding
-// at the top of the parabola.
+// Linear below s, parabola from s to e = T + (T - s) meeting T with zero slope,
+// flat at T beyond.
 hardClip(x) = ma.signum(x) * min(clipT, y)
 with {
     a = abs(x);
@@ -96,14 +90,11 @@ with {
     y = ba.if(a <= s, a, ba.if(a >= clipT + w, clipT, a - (a - s) * (a - s) / (4 * w)));
 };
 
-// Engaged and bypassed instantly: a crossfade would leak unclipped peaks for
-// as long as it ran, including at every plugin start.
+// Switched instantly; a crossfade would leak unclipped peaks.
 clipOn = clipThreshDb < 0;
 
-// Meters whichever channel is pulled down harder, as positive dB of reduction.
-// Peak-held with a 0.3 s decay, as in clipper.dsp: the UI reads the value once
-// per block, so an instantaneous gain would show whichever sample the block
-// happened to end on.
+// Larger channel reduction in positive dB, peak-held with 0.3 s decay for
+// block-rate UI reads.
 clipper(l, r) = attach(yl, clipDb : clipHold : clip_meter), yr
 with {
     clip1(x) = ba.if(clipOn, hardClip(x), x);

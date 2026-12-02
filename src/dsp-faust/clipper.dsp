@@ -6,17 +6,10 @@ declare license "GPL-3.0-or-later";
 declare name "Clipper";
 declare unique_id "LAcl";
 
-// Dry/wet is built here rather than taken from the wrapper, so the flag stays
-// off — leaving it on would stack the wrapper's common "Dry / Wet" on top of
-// this one and give the plugin two controls that do the same thing.
-//
-// The wrapper's version crossfades against the plugin input through the same
-// buffer it uses for delay compensation, so it gets phase alignment for free.
-// The control below has to earn that: the dry tap is delayed by LATENCY to
-// meet the clipped path, which carries the oversampler's fixed 40 samples plus
-// the guard's lookahead. Without it the blend would be a comb filter, which is
-// the one thing a parallel clipper must not be. See dryWetMix and `process`.
-// declare drywet "true";
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 import("stdfaust.lib");
 
@@ -33,57 +26,20 @@ Nch = 2;
 //   down:  y[k]   = sum_i d[iL] v_0[k-i]
 //                 + sum_{j=1..L-1} sum_i d[iL+L-j] v_j[k-i-1]     d = h/L
 //
-// Clipping is memoryless, so applying it to each stream independently is
-// exactly equivalent to applying it to the interleaved L*fs waveform. (The
-// tempting shortcut of nesting 2x stages -- oversampling the two streams of a
-// 2x pair again -- is NOT equivalent: a single polyphase stream is not a
-// band-limited signal in its own right, it is one phase of a faster one.)
+// Clipping is memoryless, so clipping each stream equals clipping the
+// interleaved L*fs waveform.
 //
-// h is a Kaiser lowpass (beta 8.68) cut at the host Nyquist, sized N = 40L+1
-// so every factor lands on ONE host-rate group delay of exactly 40 samples.
-// That shared delay is what lets the factor be switched without the output
-// jumping, and keeps the reported latency constant. Measured at 44.1 kHz:
-// passband +/-0.0005 dB to 19 kHz, stopband -86 dB, round-trip delay exactly
-// 40.0000 samples at every factor. Hard-clipping a 0.9 FS 6 kHz sine 10 dB
-// into the ceiling leaves total aliasing 17.7 dB (off), 33.1 (2x), 48.0 (4x),
-// 57.6 (8x) below the fundamental, summed over every folded harmonic out to
-// the 399th. The metric has to run that far to converge: stopping at the 39th
-// reports -116.6 dB for 8x, which is wrong by nearly 60 dB. The size of each
-// step depends on the tone and how hard it is driven; what holds generally is
-// the ordering. The Ceiling Guard costs 0.5 dB of this when the clipper is
-// being driven hard and about 10 dB when it is barely clipping -- see guard.
-//
-// Cost note: all four factors really do run all the time (~1100 multiply-adds
-// per channel per sample), because their FIRs carry state that has to be
-// advanced every sample whether or not the menu is pointing at them. That is
-// what buys click-free switching. If this ever needs to be cheaper, the
-// standard move is a cascade of half-band stages with a proper cross-connected
-// polyphase network between them, which shares work across the factors at
-// roughly a third the multiplies -- and considerably more routing.
-//
-// Selecting between *memoryless* things is a different matter, and the reason
-// ten clipping curves are affordable: Faust lowers ba.selectn to a nested C
-// ternary, and a ternary short-circuits, so only the selected curve is
-// evaluated. Measured, whole plugin, 44.1 kHz, every factor live:
-//
-//   Hard 3.02%   Quadratic 3.06   Sine 3.80   Arctan 4.19   Tanh 4.33
-//   Error 3.60   Smoothstep 3.09   Smootherstep 3.15   Circle 3.11
-//   Cubic 3.02
-//
-// -- i.e. the curve costs at most 1.3 points, not ten times anything. Note
-// this makes benchmarks parameter-dependent: a default-parameter run measures
-// Hard and tells you nothing about Tanh.
+// h is a Kaiser lowpass (beta 8.68) at the host Nyquist, N = 40L+1, so every
+// factor has the same 40-sample host-rate delay (click-free switching,
+// constant latency). All four factors run all the time. Only the selected
+// clipping curve is evaluated (selectn compiles to a ternary).
 
 OSTAPS  = 40;   // taps per phase; also the oversampler's host-rate latency
 OSDELAY = 20;   // phase 0 is an exact pure delay of OSTAPS/2 samples
 
-// Phase 0 needs no multiplies at all: with the cutoff at 1/(2L) the ideal
-// interpolator reproduces the input samples untouched on that phase, so
-// h[c + kL] = 0 for every k != 0. Each remaining phase is normalised to unity
-// DC gain, so a constant comes out constant across all L streams.
-// The coefficient tables are looked up as hp(L, phase) rather than passed in
-// as an argument: Faust binds parameters as signals, so handing a
-// pattern-matched list function to a function is a pattern-match failure.
+// Phase 0 is a pure delay (h[c + kL] = 0 for k != 0); the other phases are
+// normalised to unity DC gain. Tables are looked up as hp(L, phase) because a
+// pattern-matched list cannot be passed as an argument.
 up(L)   = _ <: (@(OSDELAY), par(p, L - 1, fi.fir(hp(L, p + 1))));
 down(L) = (@(OSDELAY), par(j, L - 1, fi.fir(hp(L, L - 1 - j)) : mem)) :> /(L);
 
@@ -109,32 +65,12 @@ clipSelect = _, _ <: (noClip, osClip(2), osClip(4), osClip(8))
 
 //======================= clipping curves =======================
 //
-// Nine of the eleven sigmoids from LSP's dspu::sigmoid (lsp-dsp-units,
-// misc/sigmoid.h, GPL/LGPL-3), plus this file's own Cubic. LSP's relative
-// order is kept so the menu still reads like theirs, but two entries are gone
-// and the indices therefore no longer line up with theirs.
+// Nine sigmoids from LSP's dspu::sigmoid (lsp-dsp-units, misc/sigmoid.h,
+// GPL/LGPL-3) in LSP's relative order, plus Cubic. Logistic (= Tanh) and
+// Gudermannian (~ Circle) are not included.
 //
-// Dropped as duplicates. Distance below is the worst difference in odd
-// harmonic level (H3..H15, floored at -80 dB, above which nothing here is
-// audible) at matched gain reduction of 1, 3, 6 and 12 dB. Matched GR rather
-// than matched drive, deliberately: how wide a curve's knee is relative to its
-// saturation point is already what the Ceiling knob controls, so comparing at
-// equal drive would only re-measure that.
-//
-//   Logistic      0.00 dB from Tanh. 1 - 2/(1+e^2x) IS tanh(x) rearranged; the
-//                 two ports differed by 1.4e-6, all of it Tanh's +/-7 clamp.
-//                 A duplicate menu entry rather than a curve.
-//   Gudermannian  1.85 dB from Circle -- not tellable apart on a level-matched
-//                 audition -- and the most expensive curve in the set, being a
-//                 tanh and an atan where Circle is one sqrt (4.59% vs 3.11%).
-//
-// Of what is left nothing sits closer than 5.87 dB (Arctan to Circle) and the
-// median nearest-neighbour distance is 17.6 dB.
-//
-// LSP's header states the contract: odd, f(0) = 0, f'(0) = 1, |f| <= 1. That
-// third clause is what makes Drive and Ceiling mean the same thing from one
-// curve to the next, so it is worth knowing that three of them miss it.
-// Measured on a direct port of their C:
+// LSP's contract is odd, f(0) = 0, f'(0) = 1, |f| <= 1; three curves have a
+// slope above 1 at 0:
 //
 //                    f(1)   slope at 0   saturates
 //   Hard            1.000     1.000      at x = 1
@@ -148,16 +84,9 @@ clipSelect = _, _ <: (noClip, osClip(2), osClip(4), osClip(8))
 //   Circle          0.707     1.000      asymptotic, 0.999 at x = 8
 //   Cubic           0.852     1.000      at x = 1.5
 //
-// So Error runs +1.05 dB against the others at low level, Smoothstep +0.51 and
-// Smootherstep +0.49. Left as LSP has them rather than normalised, because
-// sounding like theirs is the point -- but written down so it is not a
-// surprise when those three come up louder on a level-matched audition.
-//
-// One more, measured rather than assumed: Error is not quite an error
-// function. Its Abramowitz-Stegun 7.1.26 approximation builds t from x but the
-// exponential from nx = sqrt(pi)/2*x where the formula wants nx for both. That
-// is worth up to 2.5e-2 against a true erf, and is where its 1.129 slope comes
-// from. Ported as-is.
+// Error (+1.05 dB), Smoothstep (+0.51) and Smootherstep (+0.49) are louder at
+// low level, kept as LSP has them. Error uses LSP's A&S 7.1.26 variant (t from
+// x, exponential from sqrt(pi)/2*x), up to 2.5e-2 off a true erf.
 
 CUBLIM  = 1.5;                  // where the cubic goes tangent to +/-1
 CUBK    = 4.0 / 27.0;           // makes it do so exactly
@@ -175,16 +104,14 @@ clamp1(x)  = max(0 - 1.0, min(1.0, x));
 
 cHard(x)   = clamp1(x);
 
-// LSP branches on the sign; folding |c| into one expression is the same curve
+// sign folded into |c|
 cQuad(x)   = c * (1.0 - 0.25 * abs(c)) with { c = max(0 - 2.0, min(2.0, x)); };
 
 cSine(x)   = sin(max(0 - ma.PI / 2, min(ma.PI / 2, x)));
 
 cAtan(x)   = (2.0 / ma.PI) * atan((ma.PI / 2) * x);
 
-// LSP writes tanh out as (e^2x-1)/(e^2x+1); ma.tanh is the same function and
-// better conditioned. The +/-7 clamp is theirs and is kept, so this tops out
-// at 0.9999983 rather than 1. This also stands in for their Logistic.
+// ma.tanh with LSP's +/-7 clamp (tops out at 0.9999983).
 cTanh(x)   = ma.tanh(max(0 - 7.0, min(7.0, x)));
 
 cErf(x)    = sgn * (1.0 - t * ex * poly)
@@ -205,8 +132,7 @@ with { t = clamp1(x * INVSQPI); s = 0.5 * (t + 1.0); };
 
 cCircle(x) = x / sqrt(1.0 + x * x);
 
-// not LSP's -- a pure cubic below the knee, so it adds a 3rd harmonic and
-// nothing else, which none of the eleven above do
+// pure cubic below the knee: 3rd harmonic only
 cCubic(x)  = c - c * c * c * CUBK with { c = max(0 - CUBLIM, min(CUBLIM, x)); };
 
 NCURVES = 10;
@@ -215,21 +141,15 @@ shape(x) = (cHard(x), cQuad(x), cSine(x), cAtan(x), cTanh(x),
             cErf(x), cSmoo(x), cSmoor(x), cCircle(x), cCubic(x))
          : ba.selectn(NCURVES, mode);
 
-// Asymmetry moves the two thresholds apart -- +100% puts the positive one at
-// 1.5 and the negative at 0.5. Scaling the input by the same factor the output
-// is scaled back by keeps the curve's shape intact and only moves where it
-// bends, and picking the factor from the sign first means shape() is still
-// evaluated once. The even harmonics this produces come with a DC offset,
-// which is what the DC filter downstream is for.
+// Asymmetry moves the thresholds apart (+100%: 1.5 positive, 0.5 negative) by
+// scaling input and output by the same factor. The DC filter removes the
+// resulting offset.
 sPos = 1 + 0.5 * asym;
 sNeg = 1 - 0.5 * asym;
 
 shapeAsym(x) = sc * shape(x / sc) with { sc = select2(x < 0, sPos, sNeg); };
 
-// Work in gain rather than in level, so the stereo link has something to link:
-// a clipper's "gain reduction" is just shape(x)/x. The divisor is pushed off
-// zero without changing sign, so the ratio is exact wherever it matters and
-// tends to 1 at silence instead of dividing 0 by 0.
+// Gain shape(x)/x, for the stereo link; the divisor is kept off zero.
 EPS = 0.000001;
 
 gainOf(x) = shapeAsym(xg) / xg
@@ -237,9 +157,7 @@ with {
     xg = select2(x < 0, max(EPS, x), min(0 - EPS, x));
 };
 
-// Link pulls both channels toward the gain of whichever is clipping hardest,
-// so at 100% the stereo image stays put instead of the louder side collapsing
-// toward the centre. At 0% the two channels clip independently.
+// Link pulls both channels toward the lower gain (100% = fully linked).
 linkGains(l, r) = gl, gr
 with {
     gl0 = gainOf(l);
@@ -255,71 +173,19 @@ clipPair = _, _ <: (_, _), linkGains
 
 //======================= colour (pre/de-emphasis) =======================
 //
-// A tilt in front of the clipper and its inverse behind it. The signal comes
-// out spectrally untouched, because the two cancel; what changes is which part
-// of the spectrum was loud enough to reach the ceiling, and therefore what the
-// clipper distorted.
-//
-// Worth being precise about the direction, because the obvious reading is
-// backwards. Writing P for the tilt and C for the clipper, the chain computes
-// P^-1(C(P.s)) = P^-1(P.s + d) = s + P^-1.d, where d is the distortion. So the
-// signal is restored exactly and the DISTORTION is shaped by the inverse. Turn
-// Colour up and the clipper is driven by the highs -- but the harmonics it
-// makes then get the high cut applied on the way out. Bright trigger, darker
-// artefacts. Down does the reverse: bass drives the clipping, and the grit
-// that results lands in the mids and up.
-//
-// The inverse has to be exact or the "spectrally untouched" claim is a lie.
-// It is not enough to negate a shelf's gain: fi.lowshelf(1,g,f) followed by
-// fi.lowshelf(1,-g,f) leaves a residual only 8.5 dB below full scale at g = 6,
-// because that design does not put the +g and -g corners in the same place.
-// So the section is written out as an explicit first-order transfer function
-// and the inverse is the same one with numerator and denominator swapped,
-// which is exact by construction -- measured residual 1.7e-6 (-115 dB) at
-// +/-24 dB of tilt, i.e. float rounding and nothing else.
-//
-// The zero sits at -(K-r)/(K+r), inside the unit circle for every K, r > 0, so
-// the inverse is always stable. At Colour 0 the numerator and denominator are
-// identical term for term, so both filters are bit-exact pass-throughs rather
-// than merely close ones.
-//
-// Measured effect. Harmonics of a 1020 Hz tone, hard clip at 8x, Drive 12 into
-// a -6 dB ceiling, in dB below the fundamental:
-//
-//   Colour     H3     H5     H7     H9    H11    H13
-//    -12     -3.9   -8.1  -12.4  -17.1  -22.9  -31.6
-//     -6     -6.9  -11.8  -15.9  -19.9  -24.3  -29.7
-//      0     -9.8  -14.7  -18.3  -21.5  -24.6  -27.7
-//     +6    -12.7  -17.8  -21.2  -24.0  -26.5  -28.8
-//    +12    -15.8  -21.8  -25.4  -28.2  -30.6  -32.8
-//
-// -- a clean 12 dB swing on the third harmonic and a tilt across the whole
-// series, in the direction the algebra above predicts rather than the one the
-// name suggests.
-//
-// It is NOT free, though, and the two directions do not cost the same. The
-// de-emphasis is the last thing to touch the signal before the guard, and
-// wherever it boosts it can lift a peak that the clipper had just pinned to
-// the ceiling. Negative Colour is the expensive one: it drives the clipper
-// with bass, whose harmonics all land above the pivot, exactly where the
-// inverse then boosts. Worst overshoot past the Ceiling, swept over tones from
-// 60 Hz to 13 kHz at Drive 18:
-//
-//   Colour     -12    -9    -6    -3     0    +3    +6    +9   +12
-//   guard off +15.5 +12.9 +10.0  +6.2  +3.2  +5.1  +7.6 +10.0 +12.4
-//   guard on   +1.8  +1.3  +0.8  +0.4  +0.1  +0.2  +0.3  +0.2  +0.2
-//
-// The guard still takes the worst of it, but its residual grows with the
-// correction it is asked to make -- a fixed time constant tuned for 2 dB of
-// Gibbs overshoot cannot also swallow 15 dB. So at strong negative Colour the
-// Ceiling wants a couple of dB more headroom than the number on the knob.
+// A tilt P before the clipper and its exact inverse after it:
+// P^-1(C(P.s)) = s + P^-1.d, so the signal is restored and the distortion d is
+// shaped by the inverse (Colour up: highs drive the clipping, harmonics come
+// out darker). The inverse swaps numerator and denominator of an explicit
+// first-order section; the zero is always inside the unit circle, and Colour 0
+// is a bit-exact pass-through. The de-emphasis can lift peaks past the Ceiling,
+// most at negative Colour; the guard catches most of it.
 
 COLORFC = 630;                              // pivot, Hz -- tiltEQ's default
 colorK  = tan(ma.PI * COLORFC / ma.SR);
 colorR  = ba.db2linear(color) : si.smoo;    // Nyquist gain; DC gets 1/r
 
-// LF -> 1/r, HF -> r, unity at COLORFC. Same convention as tiltEQ's Tilt, so
-// the span end to end is twice the number on the knob.
+// LF -> 1/r, HF -> r, unity at COLORFC (span is twice the knob value).
 colorPre  = fi.tf1((colorK + colorR) / d, (colorK - colorR) / d,
                    (colorK * colorR - 1) / d)
 with { d = colorK * colorR + 1; };
@@ -330,14 +196,8 @@ with { d = colorK + colorR; };
 
 //======================= mid/side =======================
 //
-// Crossfaded rather than switched, so engaging it does not click. At msAmt = 0
-// both are the identity; at 1 they are the usual M/S matrix and its inverse.
-// Clipping in M/S clips the sum and the difference at the Ceiling rather than
-// the channels, so a hard-panned peak reaches the output louder than the
-// Ceiling suggests -- the Ceiling Guard below is what catches that.
-// Note Link operates on whatever pair reaches the clipper, so with M/S engaged
-// it ties mid and side together rather than left and right. That is usually
-// not what you want from M/S clipping: back Link off when using it.
+// Crossfaded (identity at msAmt = 0, M/S at 1). In M/S, Link ties mid and side,
+// and decoded peaks can exceed the Ceiling (the guard catches them).
 msAmt = msOn : si.smoo;
 
 msEnc(l, r) = l + (0.5 * (l + r) - l) * msAmt,
@@ -369,12 +229,8 @@ output = gain_group(vslider("[2]Output[unit:dB][symbol:output]
       [tooltip: Trim after the ceiling. Above 0 dB it will exceed the Ceiling]",
                             0, -24, 24, 0.1));
 
-// Auto Gain backs the output off by exactly the Drive, which makes Drive +
-// Auto Gain identical to lowering the Ceiling by the same amount: anything
-// that stays below the clip point comes out bit-identical to the input, and
-// only the peaks get shaved. Note this is deliberately NOT loudness matching
-// -- a clipper's output gets denser as it clips, so holding the peak still
-// means the loudness rises. With Auto Gain off, Drive raises both.
+// Auto Gain removes the Drive gain afterwards (equivalent to lowering the
+// Ceiling); not loudness matching.
 autoGain = gain_group(checkbox("[3]Auto Gain[symbol:auto_gain]
       [tooltip: Backs the output off by the Drive, so more Drive shaves more off the peaks without lifting the rest]"));
 
@@ -386,8 +242,7 @@ drywet = gain_group(vslider("[4]Dry / Wet[unit:%][symbol:drywet]
        back, which is what parallel clipping is for]",
                             100, 0, 100, 1)) / 100 : si.smoo;
 
-// A menu rather than a radio: ten entries is too many to sit in a row.
-// LSP's relative order, minus the two duplicates -- see the curves section.
+// Menu in LSP's relative order (see the curves section).
 mode = shape_group(nentry("[0]Mode[symbol:mode]
       [style:menu{'Hard':0;'Quadratic':1;'Sine':2;'Arctan':3;'Tanh':4;
                   'Error':5;'Smoothstep':6;'Smootherstep':7;'Circle':8;
@@ -408,7 +263,7 @@ asym = shape_group(vslider("[2]Asymmetry[unit:%][symbol:asymmetry]
       [tooltip: Splits the positive and negative thresholds apart, for even harmonics]",
                            0, -100, 100, 1)) / 100 : si.smoo;
 
-// checkbox always initialises to 0, so the two defaults-on switches are radios.
+// radios, because checkboxes always initialise to 0
 dcOn = shape_group(nentry("[3]DC Filter[symbol:dc_filter]
       [style:radio{'Off':0;'On':1}]
       [tooltip: Removes the offset asymmetric clipping leaves behind]",
@@ -440,16 +295,13 @@ safeOn = qual_group(nentry("[1]Ceiling Guard[symbol:ceiling_guard]
 
 MAXGR = 24;         // meter top, in dB of clipping
 GRFLOOR = 0.0631;   // MAXGR as a gain, so the bar pins instead of running off
-// Everything downstream of the clipper is aligned to this: the dry tap in
-// dryWetMix, and the number handed to the host.
+// Total latency: dry tap alignment and the host report.
 LATENCY    = OSTAPS + GUARDLA;
 MAXLATENCY = 96;   // headroom; the wrapper asserts LATENCY < this
 
 grRel = ba.tau2pole(0.3);
 
-// Peak-hold with exponential decay: the UI reads the parameter once per block,
-// so an instantaneous gain would show whichever sample the block happened to
-// end on rather than what the clipper actually did.
+// Peak-hold with exponential decay for block-rate UI reads.
 grHold = max ~ *(grRel);
 
 grBar(i) = 0 - ba.linear2db(max(GRFLOOR, _)) : grHold : gr_meter(i);
@@ -457,18 +309,12 @@ grBar(i) = 0 - ba.linear2db(max(GRFLOOR, _)) : grHold : gr_meter(i);
 gr_meter(0) = meter_group(hbargraph("[0]gain 1[unit:dB][symbol:gain_1][label:Clip L]", 0, MAXGR));
 gr_meter(1) = meter_group(hbargraph("[1]gain 2[unit:dB][symbol:gain_2][label:Clip R]", 0, MAXGR));
 
-// Metering runs a 1x-rate shadow of the same gain computation, so it follows
-// the curve, the asymmetry and the link exactly. What it cannot see are the
-// intersample peaks the oversampled path catches, so at high drive on 4x/8x it
-// reads slightly under what is really happening.
+// Meter: 1x-rate copy of the gain computation (misses intersample peaks).
 meterTap = _, _ <: (_, _), (linkGains : par(i, Nch, grBar(i)))
          : route(4, 4, 1,1, 3,2, 2,3, 4,4)
          : (attach, attach);
 
-// Latency is the same for every oversampling factor by construction, so this
-// is a constant -- it is here because config.h.in keys DISTRHO_PLUGIN_WANT_LATENCY
-// off a passive widget with this symbol, and the wrapper needs the number to
-// delay-compensate the dry path.
+// Constant latency, reported via this symbol (config.h.in).
 latency_meter = attach(_, LATENCY :
     meter_group(hbargraph("[2]latency_samples[symbol:latency_samples][label:Latency]",
                           0, MAXLATENCY)));
@@ -483,71 +329,24 @@ postGain = ba.db2linear(output - drive * autoGain) : si.smoo;
 
 dcStage = _ <: (_, fi.dcblockerat(20)) : si.interpolate(dcOn);
 
-// Reconstruction after downsampling overshoots the clip level, and M/S
-// decoding can overshoot it a lot; this is the last thing that bounds the wet
-// path to the Ceiling. Output and Dry / Wet are both applied after it,
-// deliberately: the Ceiling is where the curve saturates, not a guarantee
-// about the plugin's final output.
-//
-// The overshoot is not an artefact to be cleaned up -- it is what band-limited
-// clipping looks like. A signal whose flat top sits exactly on the ceiling and
-// whose bandwidth stops at Nyquist MUST ring past it around the corners; this
-// measures +1.1 dB at Drive 0 rising to +1.7 dB at Drive 24, close to the 9%
-// Gibbs overshoot of a band-limited square.
-//
-// So this is a gain, not a clamp. A clamp was the obvious thing and it was
-// measurably wrong: cutting the overshoot off leaves full-bandwidth corners,
-// which is a second un-oversampled clip, and it pinned total aliasing at about
-// -26 dB whatever the Oversampling menu said -- 8x bought 8 dB over no
-// oversampling instead of 40. A gain that moves smoothly has no corners to
-// splatter, so it composes with the oversampler instead of fighting it.
-//
-// The cost of that is an attack time, paid for with GUARDLA samples of
-// lookahead: the sliding minimum starts pulling the gain down GUARDLA samples
-// before the peak arrives, and the one-pole is set to be most of the way there
-// by the time it does. It is therefore a small true-peak limiter, and like any
-// limiter it bounds the ceiling closely rather than absolutely.
-//
-// Both constants were swept rather than guessed. Aliasing on the 6 kHz tone at
-// 8x, against how far the peak still gets past the ceiling -- worst case over
-// tones from 110 Hz to 13 kHz, since the residual is strongly tone dependent
-// and picking on one tone alone had chosen a config 6x looser:
-//
-//                     D0 alias   D18 alias   worst over
-//     guard off         -57.6       -40.1       +2.10
-//     clamp (was)       -25.9       -23.1        0.00
-//     LA 16, tau 5      -46.2       -39.4       +0.13
-//     LA 24, tau 8      -47.9       -39.6       +0.02
-//     LA 32, tau 10     -50.3       -39.8       +0.01
-//
-// LA 24 is the knee. Where it matters -- actually driving the thing -- the
-// guard costs 0.5 dB of aliasing rather than the clamp's 17, and still pulls
-// a +2.1 dB overshoot back to +0.02. Going to 32 buys another 0.01 dB of bound
-// for 8 more samples of latency, which is not a trade worth taking.
-//
-// Those overshoot figures are with the DC Filter off. With it on -- the
-// default -- both get worse, because a highpass tilts the flat tops of a
-// clipped wave and its step response rings at each corner: unguarded worst
-// case rises to +3.04 dB, and what the guard leaves rises to +0.11 dB, all of
-// it below 500 Hz where the tilt is largest. Still a factor of 27, and the
-// reason the guard sits after dcStage rather than before it.
+// Ceiling Guard: a small lookahead true-peak limiter bounding the wet path to
+// the Ceiling after downsampling, M/S decoding and the DC filter (Gibbs
+// overshoot of band-limited clipping, about +1 to +2 dB). A smooth gain rather
+// than a clamp, so it adds no aliasing corners. Output and Dry/Wet come after
+// it. Worst residual overshoot about +0.1 dB with the DC filter on.
 GUARDLA  = 24;                          // lookahead, samples
 GUARDTAU = 8.0;                         // envelope time constant, samples
 
-// Both are in samples, not seconds, deliberately: what this is tracking is
-// ringing around clipped corners, whose period scales with the sample rate.
+// In samples: the ringing period scales with the sample rate.
 guardPole = exp(0 - 1.0 / GUARDTAU);
 
-// Linked across the pair, so a correction can never shift the image. It sits
-// after msDec, so "the pair" is always L/R even when the clipper ran in M/S.
+// Linked across L/R (after msDec).
 guardStage(l, r) = (l : @(GUARDLA)) * gEff, (r : @(GUARDLA)) * gEff
 with {
     peak = max(abs(l), abs(r));
     greq = min(1.0, ceilLin / max(EPS, peak));   // 1 whenever already under
     g    = greq : ba.slidingMin(GUARDLA, GUARDLA) : si.smooth(guardPole);
-    // interpolating the gain toward 1 is an exact bypass and cheaper than
-    // crossfading two copies of the audio; the delay stays either way, since
-    // it is part of the reported latency.
+    // off: gain interpolated to 1; the delay stays (reported latency)
     gEff = 1 + safeOn * (g - 1);
 };
 
@@ -563,27 +362,13 @@ wetChain = par(i, Nch, *(preGain))
          : guardStage
          : par(i, Nch, *(postGain));
 
-// Linear, not equal-power. The two sides of this blend are the same signal
-// with and without its peaks shaved, so they sum coherently and a 3 dB law
-// would bulge to +3 dB in the middle of the knob. The linear law holds unity
-// for a clipper doing nothing, and matches the wrapper's own dry/wet.
-//
-// The dry tap is the plugin input, and the whole wet chain -- Output and Auto
-// Gain included -- sits on the other side, so this mirrors what the wrapper's
-// version blends. That is also what keeps Auto Gain honest at partial mixes:
-// with it engaged the wet path is unity below the clip point, so both sides
-// are identical there and the knob has nothing to do.
+// Linear crossfade (dry and wet are coherent). Dry is this DSP's input; the
+// whole wet chain, Output and Auto Gain included, is on the other side.
 dryWetMix = (par(i, Nch, @(LATENCY)), si.bus(Nch))
           : ro.interleave(Nch, 2)
           : par(i, Nch, blend)
 with {
-    // si.smoo is a one-pole whose fixed point, evaluated in single precision,
-    // lands a hair short of 1 rather than on it. Taken literally, Dry / Wet at
-    // 100% would leave the untouched input mixed in around -95 dB for as long
-    // as the plugin runs -- inaudible, but "clipper only" ought to mean it.
-    // Scaling by a hair and clamping puts the top of the travel exactly on 1.
-    // The bottom needs no help: the same one-pole decays to a true zero, so 0%
-    // is already an exact bypass.
+    // si.smoo settles slightly below 1; this makes 100% exactly wet.
     dw = min(1, drywet * 1.0001);
 
     blend(d, w) = d * (1 - dw) + w * dw;

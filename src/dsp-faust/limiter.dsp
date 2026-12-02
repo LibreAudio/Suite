@@ -2,6 +2,8 @@
 
 // For some parts of this file, a large language model was involved as a coding assistant.
 // The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 declare author "Klaus Scheuermann";
 declare description "Lookahead brickwall limiter for mastering";
@@ -100,18 +102,15 @@ shapeMode = out_group(nentry("[1]Shaping[symbol:noise_shaping][accentcolor:02][b
 MAXGR = 24;                 // meter top, dB of gain reduction
 grRel = ba.tau2pole(0.02);
 
-// Peak-hold with exponential decay: the UI reads the parameter once per block,
-// so an instantaneous gain would show whichever sample the block happened to
-// end on rather than what the limiter actually did.
+// Peak-hold with exponential decay for block-rate UI reads.
 grHold = max ~ *(grRel);
 
 grMeter = _ <: attach(_, 0 - _ : grHold
         : ma.neg : meter_group(hbargraph("[0]gr[unit:dB][symbol:gr][label:Reduction]",
                                 0 - MAXGR, 0)));
 
-// BS.1770-4 short-term loudness of the output
-//
-// It reads the plugin's own output, upstream of the wrapper's Output trim. To be fixed!
+// BS.1770-4 short-term loudness of this DSP's output (before the wrapper's
+// Output trim).
 METERMIN = -60;
 LUFSWIN  = 3.0;        // s, the BS.1770 short-term window
 
@@ -135,25 +134,17 @@ latency_meter = attach(_, LATENCY :
                           0, MAXLA)));
 
 //======================= true peak detector =======================
-//
-// Only the detector is oversampled. The audio never is -- the gain is worked
-// out from the reconstructed waveform and applied to the plain samples, so
-// the signal itself goes through nothing but the delay and the gain.
-//
-// The interpolator is a 4x Kaiser polyphase, coefficients below: 64 taps per
-// phase, flat to 0.472 fs, 32 samples of group delay. The audio waits those 32
-// on top of the lookahead. The sample-peak path taps the same delayed input,
-// so latency does not change with the switch and flipping it does not click.
+// Only the detector is oversampled (4x Kaiser polyphase, 64 taps per phase,
+// flat to 0.472 fs, 32 samples group delay); the audio only gets delay and
+// gain. Sample-peak mode taps the same delayed input, so latency is constant.
 
 
 OSDELAY = 32;       // the interpolator's group delay, host samples
 TPL     = 4;        // oversampling factor
 
-// One channel's L-phase polyphase interpolation, as in clipper.dsp: phase 0
-// is the input itself, delayed to match, and phase p the point p/L of the way
-// to the next sample. So each host sample carries one inter-sample slot.
-// Its L points go out with one neighbour either side -- the previous slot's
-// last phase and the next sample -- so each can see whether it is a peak.
+// One channel's L-phase polyphase interpolation: phase 0 is the delayed input,
+// phase p the point p/L towards the next sample. The L points go out with one
+// neighbour either side for peak detection.
 tpPoints(L) = _ <: (fi.fir(hp(L, L - 1)) : mem), @(OSDELAY),
                    par(p, L - 1, fi.fir(hp(L, p + 1))), @(OSDELAY - 1);
 
@@ -175,38 +166,12 @@ with {
 };
 
 //======================= limiter =======================
-//
-// The gain the Ceiling calls for is worked out per sample, in dB, from the
-// louder of the two channels -- one gain for the pair, so limiting never
-// moves the image. It is held by a sliding minimum over LA + 1 samples,
-// released, then smoothed by two moving averages whose spans add up to the
-// same LA + 1. The audio is delayed by LA, on top of the OSDELAY the detector
-// already runs behind it.
-//
-// That arrangement is what makes the Ceiling exact rather than close -- exact
-// for whatever the detector reports, which is every sample with True Peak off
-// and the interpolated waveform with it on (see above for how close that is
-// to what a DAC reconstructs). The
-// sample that needs gain r when the detector sees it at t leaves the delay at
-// t + LA, and the smoothed gain at that moment is an average of held values
-// from t to t + LA. Every one of those windows contained t, so every one is at
-// most r, and an average of values that are all at most r is at most r. So no
-// sample overshoots, for any signal and any Attack, and there is no clamp
-// behind it adding distortion of its own. Release only ever pulls the held
-// gain further down, so it cannot break this.
-//
-// Measured: noise, random impulses, a 20 Hz - 20 kHz sweep and 3 kHz tone
-// bursts, all with 18 dB of make-up, at Attack 0.1, 2 and 5 ms, Auto
-// Release and True Peak each on and off, at 44.1, 48, 96 and 192 kHz. The
-// worst sample out of all of them is within 0.00001 dB of the Ceiling, from
-// the first sample after the plugin starts.
-//
-// Two boxes rather than one turn the attack from a straight ramp, which has a
-// corner at each end, into a piecewise-parabolic S with none. Averaging in dB
-// means the ramp is even in dB, as heard, rather than in amplitude. Attack
-// Shape sets how the span is split between the two: evenly for the S, all of
-// it in the second for the straight ramp, anything between for an S with
-// shorter rounded ends. The measurements above are with the even split.
+// Linked gain in dB from the louder channel, held by a sliding minimum over
+// LA + 1 samples, released, then smoothed by two moving averages whose spans
+// add up to LA + 1; the audio is delayed by LA (plus OSDELAY). Every average
+// window contains the sample's own requirement, so nothing exceeds the
+// Ceiling, with no clamp. Two boxes give an S-shaped attack in dB; Attack
+// Shape sets how the span is split between them.
 
 MAXLA = 1024;               // samples; 5 ms at 192 kHz is 960, plus OSDELAY
 MAXBOX = MAXLA;             // longest smoothing box: the whole held window at Attack Shape 0%
@@ -217,28 +182,9 @@ LA = int(attackMs * ma.SR / 1000 + 0.5) : max(1) : min(MAXLA - 1 - OSDELAY);
 // The audio waits for the detector's interpolator as well as the lookahead.
 LATENCY = LA + OSDELAY;
 
-// Smoothed in dB, then converted. The other way round, si.smoo settles a hair
-// short of 1 in single precision and the limiter would never be an exact
-// pass-through; this way 0 dB stays exactly 0 and converts to exactly 1. With
-// the Threshold on the Ceiling the difference is exactly zero whatever they
-// are set to, so anything under the Ceiling comes out bit-identical, only
-// delayed.
-//
-// Unity Gain takes off the same smoothed make-up, delayed to meet the audio it
-// was applied to. Undelayed, the two disagree for as long as it is moving:
-// a 12 dB jump at Attack 5 ms put an error only 16.4 dB under the
-// signal's peak on the output. Delayed, what is left is float rounding, 142 dB
-// under. A level-matched comparison should not depend on holding still.
-//
-// Neither may glide in from 0 when the plugin starts, though, which si.smoo
-// does: its state starts at 0 on every activation. For the make-up that fades
-// the first 100 ms of a bounce in from unity; for the Ceiling it was worse --
-// the limiter faithfully followed a ceiling still on its way down from 0 dB,
-// and a loud first bar came out up to 0.9 dB over it. So smooI below starts
-// on its target and only smooths what changes after that, and the Ceiling is
-// not smoothed at all: it only ever reaches the audio through the held gain,
-// so a step in it is already ramped by the lookahead on the way down and by
-// the release on the way up.
+// Make-up is smoothed in dB (0 dB stays exactly unity). Unity Gain removes the
+// same make-up, delayed to meet the audio. smooI starts on its target. The
+// Ceiling is not smoothed: it reaches the audio only through the held gain.
 smooI(x) = loop ~ _
 with {
     p        = 1 - 44.1 / ma.SR;     // si.smoo's pole
@@ -252,56 +198,16 @@ ceilDb   = ceiling;
 postGain = 0 - de.delay(MAXLA, LATENCY, makeupDb) * (unityGain : smooI) : ba.db2linear;
 
 //---- release ----
+// One-pole release on the held gain in dB (attack is instant; the boxes and
+// lookahead do the attack). It never rises above its input.
 //
-// Runs on the held gain, in dB, between the sliding minimum and the smoothing
-// boxes. Attack is instant here -- the boxes and the lookahead are the attack
-// -- and release is a one-pole towards whatever the held gain wants now. The
-// output never sits above its input, so the no-overshoot argument above
-// survives it untouched.
-//
-// Auto Release shortens the time constant by up to FASTDIV, scaled by its
-// amount, and there are two separate reasons to:
-//
-//   density   Limiting has been rare lately, i.e. these are isolated peaks. A
-//             one-pole tracking how often the limiter is engaged at all, over
-//             DENST, scaled so that DREF of the time counts as dense.
-//   depth     The gain is well below its own sustained level, i.e. a transient
-//             has dug a hole into a passage that was already being limited.
-//             Fades in from M0 to M0 + MDB below a slow average of the gain.
-//
-// Whichever asks for more speed wins. The two exist because each fails where
-// the other works: density alone recovers isolated peaks as fast as the short
-// release does but is no help once the whole passage is being limited, and
-// depth alone fills those holes but leaves isolated peaks recovering at the
-// slow rate for the last dB or so.
-//
-// Density is counted in time rather than in dB of reduction on purpose. The
-// obvious measure -- average reduction, as the compressor's Auto Release uses
-// -- reads 1-2 dB of limiting on a bass line as "not much", releases fast, and
-// modulates the bass: 40 Hz at 2 dB of reduction, Release 100, measured 5 dB
-// worse distortion than Auto off. Engaged-time reads that same bass as fully
-// dense (every cycle trips the limiter), so it gets the slow release.
-//
-// The dead zone M0 is what keeps depth from doing the same thing. A sustained
-// low note makes the gain ripple around its own average at the rate of the
-// note. A first version switched to the fast rate anywhere below the average,
-// so every trough counted as a hole and was released fast: 40 Hz at Release
-// 200 came out 6 dB dirtier than Auto off. The ripple under any Release
-// setting worth using stays inside half a dB, so past M0 it is not ripple.
-//
-// Measured, 48 kHz, Attack 2 ms, True Peak on. Bass THD is a sine held 2
-// and 7 dB into the ceiling. Recovery is from a 3 ms burst taking 10 dB, on
-// silence, to within 1 dB. Hole is the extra reduction a 60 Hz line (3 dB in)
-// suffers after a burst taking about 13 dB every 400 ms, integrated, in dB*ms:
-//
-//                     THD 40Hz   THD 40Hz  THD 100Hz  recovery    hole
-//                       2 dB       7 dB      7 dB      to 1 dB
-//   Release 100, off   -44.0      -40.1     -61.1      237 ms     760
-//   Release 12.5, off  -29.5      -26.1     -44.9       33 ms     130
-//   Release 100, 100%  -44.0      -40.1     -61.1       34 ms     154
-//
-// i.e. the distortion of the slow release and the recovery of the fast one.
-// The same holds at Release 30 and 200.
+// Auto Release shortens the time constant by up to FASTDIV when either:
+//   density  the limiter has been engaged rarely (fraction of time over DENST,
+//            DREF = dense), i.e. isolated peaks
+//   depth    the gain is more than M0 dB (fading in over MDB) below its slow
+//            average, i.e. a transient dug a hole in a limited passage
+// Density counts engaged time, not dB, so a lightly limited bass line still
+// counts as dense and gets the slow release; M0 keeps bass ripple out of depth.
 FASTDIV = 8;        // most the release is ever shortened by
 M0      = 0.5;      // dB below the sustained level before depth acts
 MDB     = 1;        // ... and over how many further dB it fades in
@@ -328,10 +234,7 @@ with {
 
 releaseStage = releaseStep ~ (_, _, _) : (_, !, !);
 
-// The two boxes are one sample longer between them than the lookahead, so the
-// span they average over is exactly the held window. Attack Shape gives the
-// first up to half of it; at 0% it is a single sample, which passes the gain
-// through, and the second box is the whole ramp.
+// Box spans add up to the held window; Attack Shape gives the first up to half.
 B1 = int(LA / 2 * attackShape) + 1;
 B2 = LA - (B1 - 1) + 1 : max(1) : min(MAXBOX);
 box(n) = ba.slidingSump(float(n), MAXBOX) / n;
@@ -350,32 +253,14 @@ with {
 };
 
 //======================= dither =======================
-//
-// TPDF dither, +/-1 LSB: two independent uniform noises of +/-0.5 LSB summed,
-// fresh per channel. Then rounding to the word length, with the rounding
-// error fed back through a filter so the noise lands where hearing is least
-// sensitive. Writing v for what reaches the quantiser, y for what leaves it
-// and e = y - v, the loop computes v = x - H.e, so y = x + (1 - H).e: the
-// signal passes unchanged and the noise is shaped by 1 - H.
-//
-// Simple  H = z^-1. First-order highpass on the noise: -17 dB at 1 kHz, +6 dB
-//         at Nyquist, +3 dB of total power, and the same shape at every rate.
-// Weighted  The 5-tap E-weighted filter of Lipshitz, Vanderkooy and
-//         Wannamaker ("Minimally audible noise shaping", JAES 1991), designed
-//         at 44.1 kHz. Measured there: -16 dB up to 2 kHz, -27 dB at 4 kHz where
-//         hearing is most acute, a second notch at 12 kHz, +19 dB at 20 kHz, and
-//         +12 dB total power -- more noise overall, less of it audible.
-//
-// The loop cannot run away: e is bounded by the quantiser whatever the filter
-// does, at most 1.5 LSB, so the most the Weighted feedback can add to a sample
-// is 12.5 LSB. At 16 bit that is 0.003 dB, and matters only with the Ceiling
-// at 0 dB, where it can round a peak up onto full scale.
-//
-// The rounding is done in two parts on purpose. At 24 bit an LSB is 2^-23, and
-// a float near full scale resolves only 2^-24, so the obvious
-// floor(v * q + d + 0.5) would round the dither itself to half an LSB before
-// it could do its job. Splitting v * q into its integer part and its fraction,
-// both exact, and adding the dither to the fraction alone keeps all of it.
+// TPDF dither (+/-1 LSB, per channel), then rounding with error feedback:
+// v = x - H.e, so y = x + (1 - H).e.
+//   Simple    H = z^-1, first-order highpass on the noise
+//   Weighted  5-tap E-weighted filter (Lipshitz, Vanderkooy, Wannamaker,
+//             JAES 1991), designed at 44.1 kHz
+// e is bounded by the quantiser, so the loop cannot run away. v * q is split
+// into integer and fraction and the dither added to the fraction, to keep
+// precision at 24 bit.
 
 NSWEIGHTED = (2.033, -2.165, 1.959, -1.590, 0.6149);
 
@@ -415,9 +300,8 @@ process = par(i, Nch, *(preGain))
 //======================= polyphase coefficients =======================
 // Generated: Kaiser lowpass, beta 5.65, cutoff at the host Nyquist,
 // N = 64*4+1 taps split into 4 phases each normalised to unity DC gain.
-// Phase 0 is the pure delay handled by @(OSDELAY) above and is not listed;
-// phase 3 is phase 1 reversed. See the true peak detector section for why
-// this is 64 taps per phase and not clipper.dsp's 40.
+// Phase 0 is the pure delay @(OSDELAY) and is not listed; phase 3 is phase 1
+// reversed.
 hp(4, 1) = (
       -1.63556133295e-04,  2.56178683205e-04, -3.73467018073e-04,  5.19113564668e-04,
       -6.97100485803e-04,  9.11717610327e-04, -1.16758858188e-03,  1.46970848752e-03,

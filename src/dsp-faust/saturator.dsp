@@ -2,6 +2,8 @@
 
 // For some parts of this file, a large language model was involved as a coding assistant.
 // The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 declare author "Klaus Scheuermann";
 declare description "Satan Saturator";
@@ -61,13 +63,9 @@ drywet = out_group(hslider("[1]Dry/Wet[unit:%][symbol:drywet][style:knob][accent
                           100, 0, 100, 1)) / 100;
 
 //======================= maximizer =======================
-//
-// One envelope for all channels: a peak follower that rises towards any sample
-// above it by a one-pole of Attack and otherwise decays by a one-pole of
-// Decay, both set in ms and no shorter than one sample. Every channel updates
-// it in turn, so it follows the loudest of them. The audio, delayed by half
-// the longer of the two times, is divided by the envelope, or by the knee
-// where the envelope is below it.
+// One shared peak envelope (one-pole Attack / Decay) follows the loudest
+// channel. The audio, delayed by half the longer time, is divided by
+// max(envelope, knee).
 
 MAXDELAY = 256;     // samples; half of 2 ms at 192 kHz is 192
 
@@ -83,14 +81,8 @@ envUpdate(e, f) = select2(f > e, e + (f - e) * trDecay, e + (f - e) * trAttack);
 envelope(l, r) = loop ~ _
 with { loop(e) = envUpdate(envUpdate(e, abs(l)), abs(r)); };
 
-// The saturation meter shows how hard the maximizer is working: the gain
-// reduction in dB, as a positive number. That is the maximizer's gain together
-// with the knee taken back off in full, negated, so it is knee / envelope
-// turned round: 0 dB at the knee and more the further the envelope is above
-// it. The envelope moves at sample rate and the UI reads the value once per
-// block, so the meter holds the highest value and lets it go over SATREL,
-// which shows the saturation rather than whichever sample the block happened
-// to end on.
+// Saturation meter: envelope / knee in positive dB, peak-held and released
+// over SATREL for block-rate UI reads.
 SATMAX = 96;        // dB, meter top: the 90 dB knee range, plus margin
 SATREL = 0.3;       // s, how slowly the meter lets go
 
@@ -111,25 +103,13 @@ with {
 };
 
 // Gain compensation
-//
-// Below the knee the maximizer lifts the signal by 1 / knee. Taking all of it
-// back off leaves the output too quiet and none of it too loud, so half the
-// knee in dB is applied as make-up gain, which is its square root.
+// Half the knee in dB (sqrt(knee)), between full and no compensation.
 compensate = par(i, Nch, *(sqrt(knee)));
 
 // Makeup and dry/wet
-//
-// The Auto Makeup meter runs all the time and shows the difference in loudness
-// between the dry input, delayed to meet the wet, and the maximized signal
-// after the compensation: the gain that would bring the wet back to the
-// loudness of the input. Loudness is BS.1770-4 K-weighted power over a 3 s
-// window, the LUFS-S window. While either side is silent the meter keeps its
-// last value. It is measured before Makeup, so Makeup is a trim on top of it.
-// The dry side waits the same delay as the audio inside the maximizer.
-//
-// AUTOAPPLY switches whether that gain reaches the audio. At 0 the meter still
-// runs and the audio gets Makeup alone, so the value can be read out and set
-// on Makeup from outside.
+// Auto Makeup meter: loudness difference (BS.1770 short-term) between the
+// delayed dry and the compensated wet, measured before Makeup; holds while
+// either side is silent. AUTOAPPLY = 0 leaves it as a meter only.
 AUTOAPPLY = 0;      // 1 = the auto gain changes the volume, 0 = meter only
 AUTOMAX = 60;       // dB, most the auto gain can be
 AUTOSIL = 1e-9;     // power below this is taken as silence

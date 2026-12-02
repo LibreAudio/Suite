@@ -6,28 +6,25 @@ declare license "GPL-3.0-or-later";
 declare name "Expander Gate";
 declare unique_id "LAeg";
 
-// Downward expander, built on compressor.dsp: same detector, sidechain,
-// ballistics, output stage and layout, with the gain computer turned the other
-// way. Below the threshold every dB the input falls takes Ratio dB off the
-// output, and at the top of the Ratio travel that slope is infinite and it is
-// a gate, the depth set by Range.
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
-// declare drywet "true";
+// Downward expander sharing compressor.dsp's detector, sidechain, ballistics
+// and layout. Below the threshold each dB of input takes Ratio dB off the
+// output; the top of the Ratio travel is a gate, its depth set by Range.
 
 import("stdfaust.lib");
 
 // number of channels
 Nch = 2;
 
-// The expander engine takes 4 inputs: 1-2 audio, 3-4 external sidechain.
-// src/DistrhoPluginInfo.h #errors on anything but 2 inputs, and config.h.in
-// takes DISTRHO_PLUGIN_NUM_INPUTS straight from this DSP's input count, so
-// until the DPF side grows a sidechain port group `process` presents 2 inputs
-// and feeds the engine's sidechain pair from a copy of the audio. See the
-// bottom of the file for the one-line change that opens the real inputs.
+// The engine takes 4 inputs (1-2 audio, 3-4 sidechain); `process` presents 2
+// and feeds the sidechain pair a copy of the audio (see the bottom of the file).
 
 maxGR = -60; // meter floor, also the widest Range setting
-// span of the gain meter, which shows the gain reduction
+// span of the gain reduction meter
 meterFloor = -60;
 meterCeiling = 0;
 
@@ -50,8 +47,7 @@ threshold = ctl_group(vslider("[0]Threshold[unit:dB][symbol:threshold][accentcol
       [tooltip: Level below which the signal is turned down]",
                               -40, maxGR, 0, 0.1));
 
-// The top of the travel stands for infinity: the UI shows it as such, and the
-// gain computer treats it as a gate.
+// The top of the travel is infinity (gate).
 ratioMax = 20;
 
 ratio = ctl_group(vslider("[1]Ratio[scale:log][symbol:ratio][accentcolor:01]
@@ -59,9 +55,7 @@ ratio = ctl_group(vslider("[1]Ratio[scale:log][symbol:ratio][accentcolor:01]
        top of the travel = infinite, a gate]",
                           2, 1, ratioMax, 0.1));
 
-// The slope of the upward compressor this expander is the mirror image of:
-// the fraction of every dB under the threshold that it would take away. 0 at
-// Ratio 1, exactly 1 at infinity.
+// Slope of the mirrored upward compressor: 0 at Ratio 1, 1 at infinity.
 slope = select2(ratio >= ratioMax, 1 - 1 / max(1, ratio), 1);
 
 knee = ctl_group(vslider("[2]Knee[unit:dB][symbol:knee][accentcolor:02]
@@ -96,8 +90,7 @@ attack = env_group(vslider("[1]Attack[unit:ms][scale:log][symbol:attack][accentc
        target]",
                            1, 0.01, 50, 0.01)) * 0.001;
 
-// Fixed shape of the attack ramp, halfway between a straight line in dB (0)
-// and exponential (1)
+// between linear in dB (0) and exponential (1)
 attackCurve = 0.5;
 
 hold = env_group(vslider("[3]Hold[unit:ms][symbol:hold][accentcolor:03]
@@ -119,24 +112,14 @@ releaseCurve = env_group(vslider("[5]Release Curve[symbol:release_curve][unit:%]
 
 holdSamples      = hold * ma.SR;
 
-// Two names for one number. The Listen path has to be delayed by the same
-// lookahead as the audio, but it must not carry the meter with it:
-// latency_meter is a widget, and reusing the metered version would declare a
-// second bargraph with the same symbol, which is what the build reads the
-// plugin's reported latency off.
+// Unmetered copy for the Listen path, so the latency bargraph is declared once.
 lookaheadDelay   = int(lookaheadMs * ma.SR / 1000);
 lookaheadSamples = lookaheadDelay : latency_meter;
 
-// The dB span the time knobs are measured over at curve = 0. It only sets
-// where the linear and exponential readings of the same knob agree; at
-// curve = +1 the knob is a time constant and this drops out entirely.
+// dB span the time knobs refer to at curve 0
 curveRef = 20;
 
-// How far the curve is allowed to scale the nominal rate, in either
-// direction. Near the target the cap stops the curved tail from asymptoting
-// forever instead of settling; far from it, it stops a deep excursion from
-// slamming at many times the nominal rate. Clamping the distance is equivalent
-// and cheaper than clamping the result.
+// max factor the curve may scale the nominal rate by, either direction
 curveBound = 8;
 
 //---- detector ----
@@ -211,9 +194,8 @@ scRes = 0.7; // shelf Q for the tilt pair — flat, no bump at the pivot
 
 scBellQ = 1; // about an octave and a half wide
 
-// The mode's filter, then the tilt: a shelf pair pivoting at scFreq, same
-// construction as the Shelf mode of tiltEQ.dsp, equal and opposite low and
-// high shelves. The band pass is scaled by 1/Q, as svf.bp peaks at Q.
+// Mode filter, then a tilt shelf pair pivoting at scFreq. The band pass is
+// scaled by 1/Q because svf.bp peaks at Q.
 scFilter = _ <: (scHpLp, scBand, scBell) : select3(scMode)
          : fi.svf.ls(scFreq, scRes, 0 - scTilt)
          : fi.svf.hs(scFreq, scRes, scTilt)
@@ -233,10 +215,7 @@ meter2 = _ <: (_, (meterGain : meter_group(hbargraph("[1]GR 2[unit:dB][symbol:gr
 chanMeter(0) = meter1;
 chanMeter(1) = meter2;
 
-// Passive taps of the detector level for the UI's threshold meter: the level
-// the threshold is compared against, after the sidechain mix and filter and
-// the peak/RMS detector. Same ballistics
-// as mbComp5's detector meters, rising is louder.
+// Detector level, as compared against the threshold, for the UI's threshold meter.
 meterAtt = 0.005;
 meterRel = 0.15;
 
@@ -248,15 +227,11 @@ level2 = _ <: (_, (max(maxGR) : min(0) : si.onePoleSwitching(meterAtt, meterRel)
 chanLevel(0) = level1;
 chanLevel(1) = level2;
 
-// A passive widget with this exact symbol is what the build turns into the
-// plugin's reported latency (see the latency_samples cases in
-// src/templates/dsp.cpp.in), so the host delay-compensates Lookahead.
+// The build reports this symbol as plugin latency (src/templates/dsp.cpp.in).
 latency_meter = _ <: attach(_, meter_group(hbargraph("[2]latency_samples[symbol:latency_samples]", 0, maxLookaheadSamples)));
 
 //======================= Level detector =======================
-// RMS as a one-pole average of the squared signal. As rmsTime goes to 0 its
-// pole goes to 0 and it collapses to |x|, so RMS Time 0 is a peak detector and
-// sweeping the knob down to it moves continuously into peak.
+// One-pole RMS; collapses to |x| (peak) as rmsTime -> 0.
 
 levelDb(x) = x * x
            : si.smooth(ba.tau2pole(max(rmsTime, 1e-6)))
@@ -265,24 +240,11 @@ levelDb(x) = x * x
            : ba.linear2db;
 
 //======================= Gain computer =======================
-// Returns gain reduction in dB, always <= 0.
-//
-// The curve is the mirror image, across the 1:1 diagonal, of an upward
-// compressor with the same ratio and compressor.dsp's quadratic knee: that
-// compressor maps input u to level L = u + slope * (knee/2 - (u - thresh))^2
-// / (2 knee) inside the knee, and this one maps L back to u. Mirroring is what
-// keeps the knee meaningful at an infinite ratio. A quadratic in the gain
-// itself, as compressor.dsp has, would need infinite curvature there and
-// collapse into a wall at thresh+knee/2; mirrored, it is the compressor's
-// rounded corner turned on its side, and the gate still closes at the
-// threshold.
-//
-// Above thresh+knee/2 nothing happens. Below thresh - (1-slope)*knee/2, where
-// the mirrored knee ends, the full ratio applies: (ratio-1) dB off for every
-// dB under the threshold, a slope of slope/(1-slope). That is unbounded at an
-// infinite ratio, and the EPSILON keeps it finite for Range to clamp. In
-// between, the knee is the compressor's quadratic solved for u, written in
-// the form that stays exact as slope goes to 0.
+// Gain reduction in dB (<= 0). The curve mirrors, across the 1:1 diagonal, an
+// upward compressor with a quadratic knee (L = u + slope*(knee/2 - (u -
+// thresh))^2 / (2 knee)), which keeps the knee usable at an infinite ratio.
+// Above thresh+knee/2: 0. Below the knee: slope/(1-slope) dB per dB (EPSILON
+// keeps it finite for Range to clamp).
 
 gainComputer(level) = select3(zone, hardPart, softPart, 0)
 with {
@@ -298,21 +260,14 @@ with {
 };
 
 //======================= Range ceiling =======================
-// Same parabola trick as the knee, mirrored: instead of easing *into*
-// expansion it eases into the floor, so a signal that slams far past the
-// Range setting doesn't hit a corner in the gain curve.
+// Mirrored soft knee into the Range floor.
 
 rangeLimit(gr) = select3(zone, lim, soft, gr)
 with {
     lim  = 0 - range;
     d    = gr - lim;
 
-    // The soft floor peaks at lim + rk/2, so a knee wider than twice the
-    // Range would lift the "gain reduction" above 0 dB and the expander
-    // would quietly turn into a 3 dB boost (measured, with Range 0 and Range
-    // Knee 24). Capping the knee at 2*range pins that peak to exactly 0 dB
-    // and degrades to a hard clamp as Range approaches 0, which is what
-    // Range 0 should mean anyway.
+    // Knee capped at 2*range, keeping the soft floor at or below 0 dB.
     rk   = min(rangeKnee, 2 * range);
 
     zone = (d > 0 - rk / 2) + (d > rk / 2);
@@ -320,37 +275,16 @@ with {
 };
 
 //======================= Ballistics =======================
-// Curved attack/release with hold and program-dependent release.
-//
-// A one-pole lag can only ever be exponential, so the envelope is written as
-// an explicit rate law instead. Each sample the gain moves toward the target
-// by a step whose size depends on how far away the target still is:
+// Rate law instead of a one-pole, so the curve shape is adjustable:
 //
 //     step per sample = (curveRef / (time * SR)) * (|target - y| / curveRef)^m
 //
-// with m = the curve control:
+//   m = 1  exponential, `time` is the 1/e time constant
+//   m = 0  linear in dB, curveRef dB per `time`
 //
-//   m = +1  step proportional to the remaining distance -> exponential decay,
-//           and `time` is exactly the 1/e time constant (curveRef cancels)
-//   m =  0  step constant -> straight line in dB, curveRef dB per `time`
-//
-// Release Curve sets m for the release; the attack uses attackCurve.
-//
-// The step deliberately depends on the current distance and nothing else.
-// The obvious alternative - interpolating s + (target-s)*p^k along a segment
-// that restarts whenever the target reverses - deadlocks here: with peak
-// detection the target reverses at every zero crossing, and any shape with
-// zero initial slope gets its progress reset faster than it can move. Built
-// that way, compressor.dsp measurably froze at 0.0001 dB of reduction.
-// Distance carries no progress, so there is nothing for a reversal to reset.
-//
-// The directions are the expander's, the other way round from compressor.dsp:
-// attack is the gain opening up as the level comes back over the threshold,
-// release is the gain closing down as it falls under.
-//
-// Hold freezes the gain while the target is trying to release, until the
-// counter runs out. Any renewed attack resets the counter, so hold always
-// measures from the most recent highest point.
+// The step depends only on the current distance, so target reversals have no
+// progress to reset. Attack opens the gain, release closes it. Hold freezes
+// the gain during release until the counter runs out; any attack resets it.
 
 ballistics = loop ~ si.bus(2) : (_, !)
 with {
@@ -370,8 +304,7 @@ with {
 
         step = rate * pow(min(curveBound, max(1 / curveBound, dist / curveRef)), m);
 
-        // never step past the target, so short times land exactly on it
-        // instead of chattering around it
+        // never overshoot the target
         delta = ma.signum(diff) * min(step, dist);
 
         ny  = select2(holding, y + delta, y);
@@ -379,22 +312,8 @@ with {
 };
 
 //======================= Gain reduction, N channels =======================
-// Feed-forward: the detector always hears the input, never the expanded
-// output, so the ratio is exact.
-//
-// Linking happens on the gain computer's *target*, before the ballistics,
-// so linked channels share one envelope instead of two envelopes racing.
-//
-//   gain computer -> link -> Range -> ballistics
-//
-// Range before the ballistics, so what the envelope chases is the finished
-// target. Having it after the link costs nothing: it is monotonic, so limiting
-// each channel and then taking the minimum gives the same answer as taking
-// the minimum and then limiting.
-//
-// Takes 2*Nch inputs - the audio, then the external sidechain - and returns
-// Nch gain reductions in dB. ro.interleave(Nch,2) turns [audio.., sc..] into
-// one (audio, sc) pair per channel.
+// Feed-forward: gain computer -> link -> Range -> ballistics.
+// In: Nch audio, Nch sidechain. Out: Nch gain reductions in dB.
 
 grComputeN = ro.interleave(Nch, 2)
            : par(i, Nch, detTarget(i))
@@ -402,28 +321,19 @@ grComputeN = ro.interleave(Nch, 2)
            : par(i, Nch, rangeLimit)
            : par(i, Nch, ballistics)
 with {
-    // SC Mix crossfades in the signal domain, ahead of the filter, so there is
-    // only one filter instance per channel and a blend of two different
-    // sources reads as their sum - which is what mixing a key into the program
-    // should do.
+    // SC Mix crossfades the signals ahead of the filter.
     detTarget(i, x, sc) = it.interpolate_linear(scMix, x, sc)
                         : scFilter : levelDb : chanLevel(i) : gainComputer;
 };
 
-// crossfade each channel's own reduction against the deepest one of the set
+// crossfade each channel's reduction against the deepest one
 linkN(N, l) = si.bus(N)
             <: (si.bus(N), (ba.parallelMin(N) <: si.bus(N)))
             :  ro.interleave(N, 2)
             :  par(i, N, it.interpolate_linear(l));
 
 //======================= expander engine =======================
-// 2*Nch in, Nch out: 1-2 audio, 3-4 external sidechain.
-//
-// The detector reads the signal undelayed while the audio goes through the
-// lookahead delay, which is the whole point: by the time a transient reaches
-// the multiplier its gain reduction is already in place. The sidechain is not
-// delayed either, and needs no delay line of its own - it is only ever looked
-// at, never heard.
+// 2*Nch in, Nch out. Detector undelayed, audio through the lookahead delay.
 
 expanderSC = si.bus(2 * Nch)
            <: (grComputeN,
@@ -434,19 +344,13 @@ expanderSC = si.bus(2 * Nch)
 applyGain(i, grDb, x) = x * (grDb : chanMeter(i) : ba.db2linear);
 
 //======================= process =======================
-// Temporary 2-in front end. `_,_ <: si.bus(4)` fans out as [L, R, L, R], so
-// the engine's sidechain pair receives a copy of the audio and the plugin
-// still reports the 2 inputs src/DistrhoPluginInfo.h insists on. Every
-// sidechain path stays live and testable; only the source is stubbed.
-//
-// To open the real inputs once DPF has a sidechain port group, replace the
-// `si.bus(Nch) <: expanderSC` with `expanderSC`, do the same for
-// `si.bus(Nch) <: scListenPath`, and widen the outer split to `si.bus(2 * Nch)`.
+// 2 inputs (DPF has no sidechain port group): the sidechain pair is fed a copy
+// of the audio. To use real sidechain inputs, replace `si.bus(Nch) <: expanderSC`
+// with `expanderSC`, same for scListenPath, and widen the outer split to
+// `si.bus(2 * Nch)`.
 
 //======================= Sidechain listen =======================
-// What the detector hears, made audible: the same mix and filter as
-// detTarget. Delayed by the lookahead so switching Listen does not move the
-// audio in time.
+// What the detector hears, delayed by the lookahead.
 
 scListenPath = si.bus(2 * Nch)
              : ro.interleave(Nch, 2)
@@ -455,9 +359,7 @@ scListenPath = si.bus(2 * Nch)
 
 listenSelect = ro.interleave(Nch, 2) : par(i, Nch, select2(scListen));
 
-// External is attached to the output as well as used: while the sidechain
-// pair is a copy of the audio its crossfade is between two equal signals, the
-// compiler folds it away and would drop the parameter with it.
+// attach keeps the External parameter while the sidechain is a copy of the audio.
 process = si.bus(Nch)
        <: ((si.bus(Nch) <: expanderSC),
            (si.bus(Nch) <: scListenPath))

@@ -5,16 +5,19 @@ declare name "ADT Doubler";
 declare unique_id "LAad";
 declare drywet "true";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 import("stdfaust.lib");
 
 // UI
 uiAdt(x) = hgroup("[0]Adt", x);
 
 //======================= ADT (tape-style) =======================
-// Delayed voice, delay time wobbled by a slow LFO to emulate varispeed
-// "wow" from a second tape machine (Abbey Road ADT). The 2nd Voice switch
-// adds a second machine: longer-delayed, with a slower and unrelated wow
-// rate so the two never lock into one audible wobble.
+// Delayed voice with LFO-wobbled delay time (tape "wow"). The 2nd Voice switch
+// adds a second, longer-delayed machine with an unrelated, slower wow rate.
 
 adt_delayMs = uiAdt(hslider("[1]Delay[style:knob][unit:ms][symbol:adt_delay]", 18, 5, 40, 0.1)) : si.smoo;
 adt_rateHz  = uiAdt(hslider("[2]Rate[style:knob][unit:Hz][symbol:adt_wow_rate]", 0.6, 0.05, 5, 0.01));
@@ -28,21 +31,14 @@ with {
     delaySamp = max(1, baseDelay + os.osc(rateHz) * depthSamp);
 };
 
-// Constant-power pan, p in 0..1 (0 = hard left, 0.5 = center, 1 = hard right),
-// normalised so a centred voice comes out at unity in both channels. The raw
-// cos/sin law would put it at 0.707, which is 3 dB under the dry — the dry is
-// passed through as-is, so for a mono source it already sits at unity in both
-// channels and there is nothing for a pan law to spread.
+// Constant-power pan, p in 0..1 (0 = left, 1 = right), normalised to unity
+// at centre to match the dry level.
 panNorm = sqrt(2);
 panL(p) = cos(p * ma.PI / 2) * panNorm;
 panR(p) = sin(p * ma.PI / 2) * panNorm;
 
-// Stereo in, wet pair out — the dry never enters here, dryWet blends it back
-// in downstream. What each machine is fed depends on the Voices switch: one
-// voice runs off the mono sum (classic ADT off a single feed), two voices
-// split the input, voice A taking the left channel and voice B the right, so
-// a stereo source gives the pair two genuinely different takes instead of two
-// delays of the same signal.
+// Stereo in, wet pair out. One voice runs off the mono sum; two voices take
+// left (A) and right (B) separately.
 adt(l) = wetL
 with {
     srcA   = l;
@@ -53,10 +49,8 @@ with {
 wetEq = dualFilter;
 
 //======================= Dual Filter =======================
-// One bipolar knob in place of separate HighPass and LowPass controls, the
-// usual DJ-filter gesture: left of centre the lowpass sweeps down from the
-// top, right of centre the highpass sweeps up from the bottom, and neither
-// filter is engaged around centre. Wet only, like the rest of this section.
+// Bipolar DJ-style filter on the wet path: left of centre lowpass, right of
+// centre highpass, flat around centre.
 
 df_knob = uiAdt(hslider("[6]HP/LP Filter[style:knob][symbol:dual_filter]", 0, -1, 1, 0.001)) : si.smoo;
 
@@ -66,19 +60,16 @@ df_fade    = 0.05;   // knob travel over which the filtered signal fades in
 df_hpLo = 20;      df_hpHi = 2000;    // highpass sweeps up from the bottom
 df_lpHi = 20000;   df_lpLo = 200;     // lowpass sweeps down from the top
 
-// Position within each half of the knob: 0 at the edge of the dead zone,
-// 1 at full travel. Only one of the two is ever above zero.
+// Position within each half: 0 at the dead-zone edge, 1 at full travel.
 df_tHp = max(0, ( df_knob - df_neutral) / (1 - df_neutral));
 df_tLp = max(0, (-df_knob - df_neutral) / (1 - df_neutral));
 
-// Log sweep, so a given amount of knob buys the same number of octaves
-// wherever you are in the travel.
+// Log sweep: equal knob travel, equal octaves.
 df_hpHz = df_hpLo * pow(df_hpHi / df_hpLo, df_tHp);
 df_lpHz = df_lpHi * pow(df_lpLo / df_lpHi, df_tLp);
 
-// Crossfade the filter in over the first df_fade of travel. Leaving the dead
-// zone would otherwise step straight into a filter sitting at 20 Hz / 20 kHz,
-// which is not flat near the band edges even though it looks like it should be.
+// Fade the filter in over the first df_fade of travel (a filter at 20 Hz /
+// 20 kHz is not flat near the band edges).
 df_mixHp = min(1, df_tHp / df_fade);
 df_mixLp = min(1, df_tLp / df_fade);
 

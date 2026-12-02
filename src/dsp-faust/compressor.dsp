@@ -8,10 +8,8 @@ declare unique_id "LAco";
 
 // For some parts of this file, a large language model was involved as a coding assistant.
 // The ideas, the design decisions and the listening behind it are purely human.
-
-// Dry/wet is built in below (dry tapped at this DSP's input), so the wrapper's
-// own dry/wet stays off to avoid a duplicate control.
-// declare drywet "true";
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 import("stdfaust.lib");
 
@@ -461,7 +459,7 @@ scListenPath = si.bus(2 * Nch)
 listenSelect = ro.interleave(Nch, 2) : par(i, Nch, select2(scListen));
 
 //======================= process =======================
-// 2 inputs for now (DPF has no sidechain port group): the sidechain pair is fed
+// 2 inputs (DPF has no sidechain port group): the sidechain pair is fed
 // a copy of the audio. To use real sidechain inputs, replace
 // `si.bus(Nch) <: compressorSC` with `compressorSC`, same for scListenPath, and
 // give the dry tap the audio pair only.

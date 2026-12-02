@@ -4,6 +4,11 @@ declare license "GPL-3.0-or-later";
 declare name "Leveler";
 declare unique_id "LAlv";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 
 import("stdfaust.lib");
 
@@ -13,11 +18,8 @@ import("stdfaust.lib");
 
 Nch = 2;
 
-// Highest sample rate the exact (sliding rectangular) LUFS windows are
-// dimensioned for. Each short-term window allocates roughly
-// 2 * shortTermWindow * maxSR floats, so this is by far the biggest
-// contributor to the plugin's memory footprint: dropping it to 96000
-// halves it.
+// Highest sample rate the sliding LUFS windows are sized for; dominates memory
+// (about 2 * shortTermWindow * maxSR floats per window).
 maxSR = 192000;
 
 meters_minimum = -60;
@@ -31,9 +33,8 @@ gateRelative    = -10.0;  // relative gate, below the gated mean [LU]
 // Leveler internals
 detectWindowSlow = 6.0;   // control detector window at speed 0   [s]
 detectWindowFast = 1.0;   // control detector window at speed 1   [s]
-// Brake timing. Closing the brake only freezes the gain, so it is the safe
-// direction and is made fast; the hold is what rides through the gaps
-// between syllables, and it is the only thing that should delay a close.
+// Brake timing: closing (freezing the gain) is fast; the hold rides through
+// gaps between syllables.
 brakeWindow  = 0.06;      // brake level detector window          [s]
 brakeKnee    = 6.0;       // brake soft knee                     [LU]
 brakeHold    = 0.15;      // brake hold time                      [s]
@@ -61,23 +62,10 @@ init_trim_window  = 30;
 // Process
 //======================================================================
 //
-// The leveler runs two nested control loops, both of which regulate a
-// *gated mean power* rather than an instantaneous level:
-//
-//   * a fast feed-forward loop that drives the rolling, BS.1770-gated
-//     loudness of the input towards `target`, and
-//   * a slow feedback loop that measures the same quantity on the real
-//     output over a much longer window -- a rolling LUFS-I -- and trims
-//     the gain so that the integrated measurement lands on `target` too.
-//
-// Averaging power (not dB) and gating out pauses is what keeps the
-// programme *measuring* the target rather than merely hovering around it.
-// LUFS-I is an energy mean over gated blocks, so a leveler that smooths
-// its gain in the dB domain always lands high: level swings of +/- s dB
-// around the target contribute roughly 0.115*s^2 dB of excess energy, and
-// on syllabic material that is easily one to two dB. Regulating the gated
-// power removes the bulk of it; the trim integrator removes what is left
-// over from gain clamping and braked passages.
+// Two nested loops, both regulating gated mean power:
+//   * fast feed-forward: rolling BS.1770-gated input loudness -> `target`
+//   * slow feedback: rolling LUFS-I of the output, trimmed onto `target`
+// Regulating power rather than dB keeps the integrated loudness on target.
 
 process = si.bus(Nch) : pregain(Nch) : (leveler ~ si.bus(2)) : (!,!,_,_);
 
@@ -87,23 +75,9 @@ process = si.bus(Nch) : pregain(Nch) : (leveler ~ si.bus(2)) : (!,!,_,_);
 //======================================================================
 
 // --- UI structure ---
-//
-// Five control groups, flat and named for what they contain, plus the two
-// unnamed collectors the suite keeps for things that are not controls.
-//
-// Nothing in the C++ reads the group names -- FaustParameter carries a bracket
-// and no group (see FaustParameters.hpp). What the plugin's own GUI reads is
-// the [bracket:] on each control, and it builds a bracket out of a *run* of
-// consecutive parameters sharing one (ui/widgets-todo/knob-group.hpp), so a
-// bracket split across the [nn] indices would be drawn as two boxes with the
-// same name. The groups are therefore kept aligned with the brackets, member
-// for member, so a control in the right group is contiguous with its bracket
-// by construction.
-//
-// The [nn] prefixes are two digits, as in delay.dsp and gate.dsp, because
-// Faust orders widgets by sorting those strings rather than reading them as
-// numbers: with single digits "[10]" sorts between "[1]" and "[2]" and the
-// generated parameter list comes out interleaved.
+// Groups match the [bracket:] runs the plugin GUI draws, so each bracket's
+// parameters stay contiguous. [nn] prefixes are two digits because Faust sorts
+// them as strings.
 
 uiLeveler(x) = hgroup("[0]LA LEVELER", x);
 
@@ -115,31 +89,20 @@ uiLimit(x) = uiLeveler(hgroup("[2]LIMITS", x));
 uiBrake(x) = uiLeveler(hgroup("[3]BRAKE", x));
 uiLufsI(x) = uiLeveler(hgroup("[4]LUFS-I", x));
 
-// Not a control: written every cycle by the RNNoise speech detector in
-// LibreAudioPlugin.cpp, which re-flags it there as a hidden output. It is a
-// slider only because that is how a value gets *into* a Faust DSP, so it is
-// parked last and outside every bracket, where it interrupts no run.
+// Not a control: written by the RNNoise speech detector in LibreAudioPlugin.cpp
+// (hidden there). Last and outside every bracket.
 uiExtern(x) = uiLeveler(hgroup("[8]External", x));
 
-// Unnamed and last, as in gate.dsp and chorus.dsp: the meters are not a
-// control group and the suite's UIs find them by symbol.
+// Meters: unnamed and last; UIs find them by symbol.
 uiMeters(x) = uiLeveler(hgroup("[9]Meters", x));
 
 // What the five groups mean:
 //
-//   GAIN     the two fixed trims either side of the leveler. Neither is part
-//            of a control loop: PreGain moves what the leveler is asked to
-//            correct, PostGain is an offset the leveler deliberately does not
-//            chase, so it survives as an offset on the delivered loudness.
-//   LEVELER  where the programme should sit, and how fast it is allowed to
-//            get there.
-//   LIMITS   how far the gain may travel, and how much of the correction is
-//            actually applied once it has been computed.
-//   BRAKE    what counts as programme at all. Everything here shapes the one
-//            decision "is there something to level right now", which gates
-//            both control loops and both the LUFS-I readings.
-//   LUFS-I   the slow integrated-loudness trim: how much authority it has and
-//            how much programme it averages before acting.
+//   GAIN     fixed trims either side of the leveler (PostGain is not chased)
+//   LEVELER  target and speed
+//   LIMITS   gain travel and how much correction is applied
+//   BRAKE    the "is there programme" decision gating both loops and LUFS-I
+//   LUFS-I   authority and memory of the integrated-loudness trim
 
 // --- Gain ---
 
@@ -236,11 +199,8 @@ postGainLin = postGainSlider : ba.db2linear : si.smoo;
 // Loudness measurement (ITU-R BS.1770-4)
 //======================================================================
 
-// NOTE: fi.itu_r_bs_1770_4_kfilter is normalised to unity gain at 997 Hz,
-// which already accounts for the -0.691 dB term of BS.1770-4 eq. (2). The
-// offset must therefore NOT be applied again here -- doing so reads 0.691 LU
-// low and makes the leveler settle 0.691 dB above target. Verified against
-// libebur128: a 1 kHz sine at -23 dBFS RMS in both channels reads -20.0 LUFS.
+// fi.itu_r_bs_1770_4_kfilter is unity at 997 Hz and already includes the
+// -0.691 dB term of BS.1770-4 eq. (2), so it is not applied again.
 kfilter = fi.itu_r_bs_1770_4_kfilter;
 
 sq(x) = x * x;
@@ -249,15 +209,12 @@ sq(x) = x * x;
 lufs(p) = 10.0 * log10(max(p, 1e-12));
 lufs2power(lu) = pow(10.0, lu / 10.0);
 
-// Exact BS.1770 mean square: sliding rectangular window of T seconds.
-// Numerically stable "forever" (ba.slidingSump), which matters because the
-// summed signal is strictly positive.
+// Exact BS.1770 mean square: sliding rectangular window of T seconds
+// (ba.slidingSump, numerically stable).
 meanSquare(T) = ba.slidingSump(n, T*maxSR) / max(n, 1.0) with { n = rint(T*ma.SR); };
 
-// Cheap mean square with the same equivalent noise bandwidth as a
-// rectangular window of T seconds (ENBW 1/T vs. 1/(2*tau)). Used wherever
-// the value feeds a control loop rather than a meter, which saves the
-// sliding-window tables entirely.
+// One-pole mean square with the ENBW of a T-second rectangular window, for
+// control loops.
 meanSquareFast(T) = si.smooth(ba.tau2pole(T * 0.5));
 
 // Gate thresholds as power ratios, so the gate needs no logarithms.
@@ -273,22 +230,12 @@ gateRelativeRatio = pow(10.0, gateRelative / 10.0);
 //   refP : ceiling for the relative gate's reference power; pass 0 to use
 //          the absolute gate alone
 //
-// This is the recommendation's gating with an exponential instead of an
-// infinite memory, which is what a continuous programme needs. The relative
-// gate references the running gated mean -- the usual real-time stand-in
-// for the two-pass computation -- but capped at `refP`. Without that cap a
-// programme that drops more than `gateRelative` below the running mean gates
-// itself out permanently and the measurement freezes; capping the reference
-// at the target power means a levelled signal can always gate itself back in.
+// BS.1770 gating with exponential memory. The relative gate references the
+// running gated mean, capped at `refP` so a levelled signal can always gate
+// back in. Bias corrected: `w` is the total weight, so `s/w` is a valid mean
+// from the first gated sample.
 //
-// The accumulator is bias corrected: `w` tracks the total weight applied so
-// far, so `s/w` is an exact running mean from the very first gated sample
-// and relaxes into an exponential average of `win` seconds as the window
-// fills. Without it the measurement would need a full window to become
-// usable and would drag the trim with it.
-//
-// Outputs the loudness in LUFS and the accumulated weight, the latter being
-// zero until the first gated block has been seen.
+// Outputs loudness in LUFS and the accumulated weight (0 until first gated).
 gatedLoudness(win, gate, refP, p) = (accumulate ~ si.bus(2)) : report
 with {
     a = 1.0 - exp(0.0 - 1.0 / max(1.0, win * ma.SR));
@@ -327,15 +274,11 @@ with {
 
     lufsInS = pIn : meanSquare(shortTermWindow) : lufs : meter_lufs_in;
 
-    // Control detector: rolling gated loudness of the input. Nothing can be
-    // levelled faster than it is measured, so the detector window shortens
-    // with the speed controls.
+    // Control detector: rolling gated input loudness; window shortens with speed.
     detectWindow = it.interpolate_linear(max(leveler_speed_up, leveler_speed_down),
                                          detectWindowSlow, detectWindowFast);
-    // Pauses are the brake's business, so the control detector takes the
-    // brake as its gate and adds only the absolute gate on top. A relative
-    // gate would be wrong here: the input is not levelled, so a genuine drop
-    // in programme level is indistinguishable from a pause.
+    // Gated by the brake plus the absolute gate (no relative gate on the
+    // unlevelled input).
     lufsInG = pIn : gatedLoudness(detectWindow, brake, 0.0) : idleAtTarget;
     // Until something has been gated in there is nothing to correct.
     idleAtTarget(lvl, w) = select2(w > 0.0, target, lvl);
@@ -343,9 +286,7 @@ with {
     //------------------------------------------------------------------
     // Fast loop.
     //
-    // Scale first, then clamp, then smooth, so that "max boost"/"max cut"
-    // really are the limits of the delivered gain and the smoother is never
-    // asked to chase the +100 dB that digital silence would ask for.
+    // Scale, clamp, then smooth, so max boost / max cut bound the delivered gain.
     //------------------------------------------------------------------
     gFast = (target - lufsInG) : applyScale : limitGain : smoothGain;
 
@@ -362,11 +303,7 @@ with {
     pOut = sq(outL0 : kfilter) + sq(outR0 : kfilter);
     lufsOutS = pOut : meanSquare(shortTermWindow) : lufs : meter_lufs_out;
 
-    // The output measurement uses the same "is this programme" decision as
-    // the control loop, so that a fully closed brake (an external VAD
-    // reporting no speech, say) freezes the trim instead of letting it walk
-    // off on room tone. With the default internal brake this gates almost
-    // exactly where BS.1770's own relative gate would.
+    // Gated by the same brake decision, so a closed brake freezes the trim.
     outGated = pOut : gatedLoudness(trim_window, brake,
                                     lufs2power(target + postGainSlider));
     lufsOutI = outGated : (_,!);
@@ -376,13 +313,8 @@ with {
     //------------------------------------------------------------------
     // Slow loop: integrate the integrated-loudness error onto the gain.
     //
-    // PostGain is a deliberate offset, so the loop targets `target` at the
-    // leveler's own output, i.e. `target + postGain` at the plugin output.
-    // The integrator runs only while the brake says there is programme to
-    // measure, once the measurement has warmed up, and while the requested
-    // direction still has headroom inside max boost / max cut (anti-windup).
-    // Without the brake term a long pause would let the trim converge onto a
-    // frozen error and then overshoot when the programme comes back.
+    // Targets `target` before PostGain. Integrates only while the brake is
+    // open, after warm-up, and while there is headroom (anti-windup).
     //------------------------------------------------------------------
     trimErr = (target + postGainSlider) - lufsOutI;
     trimRate = trimErr / max(1.0, trimRatio * trim_window * ma.SR);
@@ -407,10 +339,8 @@ with {
     applyScale(x) = x * select2(x > 0.0, scale_cut, scale_boost);
     limitGain = min(maxboost) : max(max_cut);
 
-    // Program-dependent smoothing. `speed up` governs how fast the gain is
-    // allowed to rise, `speed down` how fast it falls, decided by the
-    // direction the gain is actually moving in rather than by the sign of
-    // the requested gain.
+    // Program-dependent smoothing: `speed up` / `speed down` by the direction
+    // the gain is moving.
     smoothGain(x) = go ~ _
     with {
         go(prev) = fi.dynamicSmoothing(sensitivity(speed) * brake,
@@ -422,13 +352,9 @@ with {
     };
 
     //------------------------------------------------------------------
-    // Brake: freezes the smoother (and therefore the gain) whenever there
-    // is no programme to level, so pauses and room tone are not pulled up.
-    //
-    // The detector runs on the band-limited K-weighted input referred to
-    // the output by the previous total gain, so its threshold is a
-    // meaningful "LU below target" on the levelled signal -- the same idea
-    // as the BS.1770 relative gate.
+    // Brake: freezes the gain when there is no programme. The detector reads
+    // the band-limited K-weighted input times the previous gain, so its
+    // threshold is in LU below target on the levelled signal.
     //------------------------------------------------------------------
     brake = blended <: attach(_, (1.0 - _) : meter_leveler_brake)
     with {

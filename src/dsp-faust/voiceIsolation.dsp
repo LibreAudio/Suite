@@ -10,20 +10,16 @@ declare drywet "true";
 declare drywet_default "100";
 declare graph "analyzer";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 import("stdfaust.lib");
 
-// The denoising itself is RNNoise, run in C++ ahead of this DSP
-// (src/LibreAudioVoiceIsolation.hpp), stereo-linked: both channels get the
-// same spectral mask, the less attenuated estimate of either side per band.
-// A gate driven by RNNoise's voice activity mutes the denoised signal between
-// speech. The C++ side reads the controls from here, writes the meters, and reports
-// its latency to the host.
-//
-// This DSP only passes audio through; attach keeps the controls and meters in the UI.
-//
-// No Bypass control here: the host wrapper provides one (see
-// LibreAudioPlugin.cpp), and input/output trim, phase and M/S come from
-// common/input.dsp and common/output.dsp.
+// Denoising is stereo-linked RNNoise plus a voice-activity gate, run in C++
+// (src/LibreAudioVoiceIsolation.hpp), which reads these controls and writes
+// the meters. This DSP only passes audio through; attach keeps the UI elements.
 
 numBands = 32;  // LAS_RNNOISE_NB_BANDS in deps/rnnoise-stereo.h
 

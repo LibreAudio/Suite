@@ -4,6 +4,11 @@ declare description "One-knob upward compression and downward expansion";
 declare license "GPL-3.0-or-later";
 declare unique_id "LAdy";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 import("stdfaust.lib");
 
 amount = hgroup("[1]Dynamics", hslider("[1]Dynamics[style:knob][unit:%][symbol:dynamics][easy][accentcolor:01][tooltip:Left expands quiet passages; right lifts them with pumping compression. Center is unity.]",

@@ -4,6 +4,11 @@ declare license "GPL-3.0-or-later";
 declare name "LA Chorus";
 declare unique_id "ANcs";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 // declare drywet "true";
 
 import("stdfaust.lib");
@@ -14,32 +19,16 @@ import("stdfaust.lib");
 //
 // Chorus I:   single LFO at ~0.513 Hz — warm, subtle stereo widening
 // Chorus II:  two LFOs (~0.513 + 0.863 Hz) summed — richer, shimmering
-// Chorus I+II: both switches engaged. On the hardware this puts the two
-//   rate-setting networks in parallel, so the LFO jumps to ~9.75 Hz while
-//   the modulation depth drops to roughly a fifth — the fast, "seasick"
-//   wobble the Juno is known for, rather than a deeper version of II.
+// Chorus I+II: single fast LFO (~9.75 Hz) at about a fifth of the depth.
 //
-// Stereo spread: L and R receive opposite-polarity LFO modulation so
-// the pitch drifts up on one side while it drifts down on the other,
-// matching the Juno-60 circuit topology.
+// L and R receive opposite-polarity LFO modulation.
 
 // --- UI ---
-// Five sections side by side, each stacked vertically. The plugin's own GUI
-// lays its knobs out itself and ignores this; the grouping drives the generic
-// Faust UIs and, via the [n] prefixes, the order of the generated parameter
-// list — which is why the sections follow the signal flow rather than the
-// alphabetical order Faust falls back to for an ungrouped DSP.
+// Grouping and [n] prefixes set the generated parameter order (signal flow).
 
 /* Grey-out list — which controls actually reach the output, per mode.
-   Verified by measurement, not by reading: '.' means the rendered output is
-   bit-identical with the control at either end of its range, so the UI can
-   disable it there with no audible consequence.
-
-   Rows follow the order the controls appear in the UI, listed with the [n]
-   index each one declares, groups themselves in index order. One tie means the
-   indices alone do not settle that order: Stage Bottom Left and Stage Bottom
-   Right both declare [1]. The order below is the one the generated UI actually
-   produces, with Left ahead of Right.
+   '.' = output bit-identical across the control's range (safe to disable).
+   Rows in UI order.
 
                               I    II   I+II
     Stage Bottom Left [1]
@@ -53,13 +42,7 @@ import("stdfaust.lib");
       [24] width              o    o    o
       [25] drywet             o    o    o
 
-   rate2 is the only mode-dependent row: Chorus I runs off lfo1 alone, so the
-   second LFO rate has nothing to reach there.
-
-   drywet at 0 mutes the wet path outright and every row above goes dead — the
-   plugin is a dry pass-through there. Unlike the Vocal Doubler's Dry-Wet this
-   knob is not smoothed, so that holds sample-for-sample rather than only once
-   the knob has settled.
+   drywet at 0 (unsmoothed) makes every other row dead.
 */
 
 
@@ -95,10 +78,7 @@ MAXN = 1 << 17;    // delay buffer size in samples
 // Delay time in samples, clamped to >= 1
 samp(t) = max(1.0, t * float(ma.SR));
 
-// Both switches down: the rate networks end up in parallel, so the LFO
-// frequencies add and the whole circuit speeds up dramatically while the
-// swept depth shrinks. Scaled off the two rate controls so they stay live
-// in this mode; with the stock rates this lands at ~9.75 Hz.
+// Mode I+II: fast, shallow LFO scaled off both rate controls.
 BOTH_RATE_SCALE  = 7.087;   // (0.513 + 0.863) * 7.087 ~= 9.75 Hz
 BOTH_DEPTH_SCALE = 0.2;
 

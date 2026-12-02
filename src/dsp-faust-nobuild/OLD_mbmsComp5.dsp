@@ -6,6 +6,11 @@ declare license "GPL-3.0-or-later";
 declare name "Multiband Mid-Side Compressor";
 declare unique_id "LAmc";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 // config
 declare drywet "true";
 

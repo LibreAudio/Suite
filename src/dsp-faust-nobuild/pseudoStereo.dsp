@@ -4,34 +4,21 @@ declare license "GPL-3.0-or-later";
 declare name "Pseudo Stereo";
 declare unique_id "LAps";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 // Port of Liteon's (Lubomir I. Ivanov) "MDA Pseudo-Stereo" JSFX, 2008-2009,
 // itself based on Paul Kellett's mdaStereo. Original released under GPL.
 //
-// One delay line, fed the mono sum of the two inputs, and two different ways of
-// mixing that sum and its delayed copy back into L and R:
-//
-//   Amount < 0 — Haas. The delayed tap reaches the right channel only (ld = 0),
-//     and it is subtracted, so what the right side gets is an inverted late
-//     copy of the mono sum while the left gets an early one. Turning the knob
-//     down fades the right channel's dry share out (ri falls to 0 at -100)
-//     as the delayed one comes up, so the image both decorrelates and leans
-//     left — level and arrival time move together, as in the original.
-//
-//   Amount > 0 — comb. Both channels take the same dry coefficient and equal
-//     and *opposite* delayed coefficients (rd = -ld). Since only the sign of
-//     the delayed tap differs, everything the effect adds lives in the side
-//     channel: the comb filtering is complementary between the two sides
-//     (a notch on the left is a peak on the right) and cancels exactly on a
-//     mono sum, which is what makes this the mono-safe half of the control.
-//
-// The two halves meet at Amount = 0, where the delayed tap drops out entirely
-// (ld = rd = 0) and both channels get the same 0.5 of the dry mono sum — not a
-// bypass: an ordinary mono-ish blend with a +0.4 dB bump on centred material.
-//
-// Amount is scaled by a different divisor on each side (200 negative, 115
-// positive), so the two directions are not symmetric — the comb side is pushed
-// past the point where the delayed tap outweighs the dry one, the Haas side is
-// not. The knob is a type switch with a depth built into it, not a balance.
+// One delay line fed the mono sum, mixed back into L and R two ways:
+//   Amount < 0  Haas: inverted delayed tap on the right only, right dry share
+//               fading out towards -100.
+//   Amount > 0  comb: equal dry, opposite delayed coefficients (rd = -ld), so
+//               the comb is complementary L/R and cancels on a mono sum.
+// At 0 both channels get 0.5 of the dry mono sum (not a bypass). The two halves
+// use different divisors (200 / 115), so the knob is not symmetric.
 
 import("stdfaust.lib");
 
@@ -48,11 +35,7 @@ balance = uiBottomRight(hslider("[03]Balance[style:knob][unit:%][symbol:balance]
 out_db  = uiBottomRight(hslider("[04]Output[style:knob][unit:dB][symbol:output][label:Output][accentcolor:06][bracket:OUTPUT]", 0, -20, 20, 0.01));
 
 //----------------------------------------------------------------- coefficients
-// Everything below is control-rate in the original too: JSFX recomputes it in
-// @slider and ramps to the new value across one block. si.smoo is the same idea
-// with a one-pole instead of a linear ramp, and it is applied to the four mix
-// coefficients and to the delay time rather than to the knobs, so the ramp
-// happens where the original's did.
+// si.smoo is applied to the mix coefficients and the delay time, not the knobs.
 
 fxk      = select2(amount > 0, 200.0, 115.0);
 fxamount = 0.5 + amount / fxk;      // 0 .. 1.37, and *not* centred at 0.5 in travel
@@ -70,8 +53,7 @@ comb_ld = fxamount - 0.5;
 comb_ri = comb_li;
 comb_rd = 0.0 - comb_ld;
 
-// Depth trim: unity at the centre, growing towards either end of the knob, so
-// the far ends of both halves keep their level up as the dry coefficient falls.
+// Depth trim: unity at centre, rising towards either end to hold level.
 depth = 0.5 + abs(fxamount - 0.5);
 
 li = select2(comb, haas_li, comb_li) * depth : si.smoo;
@@ -79,19 +61,13 @@ ld = select2(comb, haas_ld, comb_ld) * depth : si.smoo;
 ri = select2(comb, haas_ri, comb_ri) * depth : si.smoo;
 rd = select2(comb, haas_rd, comb_rd) * depth : si.smoo;
 
-// The original's delay curve, kept as-is: quadratic in the knob and dependent
-// on the sample rate, so the knob is calibrated in milliseconds only near the
-// top of its range (1 ms reads as ~0.47 ms at 44.1 kHz, 50 ms as ~48 ms).
-// Its buffer was fixed at SR/10 samples and wrapped when the delay exceeded it,
-// which folded the longer settings back to a short delay from 96 kHz upwards
-// (44.1/48/88.2 kHz always fit). MAXDEL is large enough that this one does not
-// wrap at any rate a host will run.
+// Delay curve quadratic in the knob and sample-rate dependent; accurate in ms
+// only near the top of the range (1 ms reads as ~0.47 ms at 44.1 kHz).
 del = max(0.0, min(MAXDEL - 2, sq((ma.SR * (22.0 + 4.0 * delayms) - 200000.0) / 208000.0))) : si.smoo
 with { sq(x) = x * x; };
 
 //----------------------------------------------------------------- output stage
-// Balance attenuates one side rather than panning: min(...,1) keeps the other
-// side at unity instead of lifting it. 0.7 is the original's fixed makeup trim.
+// Balance attenuates one side, the other stays at unity. 0.7 is a fixed makeup trim.
 bal     = balance / 100.0;
 outgain = out_db : ba.db2linear;
 bl      = min(1.0 - bal, 1.0) * outgain * 0.7 : si.smoo;
@@ -101,7 +77,7 @@ br      = min(1.0 + bal, 1.0) * outgain * 0.7 : si.smoo;
 process(l, r) = chl * bl, chr * br
 with {
     a   = (l + r) * 0.5;                    // mono sum feeding the delay line
-    b   = a : de.fdelay(MAXDEL, del);       // fractional here; the original truncated
+    b   = a : de.fdelay(MAXDEL, del);       // fractional delay
     chl = l + a * li - b * ld;
     chr = r + a * ri - b * rd;
 };

@@ -1,3 +1,8 @@
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 //=============================================================================
 // eq.lib - the filter sections of EQ42 (eq.dsp), as building blocks for EQs
 // with any number of bands.
@@ -32,17 +37,9 @@ DN    = 1e-10;   // Fil4Paramsect anti-denormal offset
 
 clip(lo, hi, x) = max(lo, min(hi, x));
 
-// One-pole parameter smoother, adapted from si.smoo in two ways that both
-// mirror what iir_interpolate() does in the original C:
-//   * it starts *at* the parameter value rather than ramping up from zero.
-//     Faust's smoothers are zero-initialised, which would sweep every frequency
-//     up from DC and every gain up from silence for the first second after load
-//     - and a gain near zero makes the 1/sqrt(g) bandwidth rule in the bell
-//     explode. Holding the pole at 0 for the first sample latches instead.
-//   * it snaps to the target once within SMOOTOL, so a parked parameter sits on
-//     exactly its set value instead of dithering by an ulp forever. That is what
-//     makes a band at 0 dB a bit-exact bypass rather than an almost-bypass.
-// The pole is si.smoo's, so the time constant is unchanged.
+// One-pole smoother with si.smoo's pole that starts at the parameter value
+// (pole 0 on the first sample) and snaps to the target within SMOOTOL, so a
+// band at 0 dB is a bit-exact bypass.
 SMOOTOL = 1e-6;
 smoo = step ~ _
 with {
@@ -93,8 +90,7 @@ with {
 };
 
 // One bell on mid and one on side; the selector disengages a half through its
-// gain, which is phase-coherent where a dry/wet crossfade would comb. The
-// disengaged half keeps running, so its state is warm when switched back.
+// gain (phase-coherent). The disengaged half keeps running.
 bellMS(freq, band, gdb, on, mode) = bell(freq, band, gdb, on * midSel (mode)),
                                     bell(freq, band, gdb, on * sideSel(mode));
 

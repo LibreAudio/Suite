@@ -6,6 +6,11 @@ declare license "GPL-3.0-or-later";
 declare name "Tilt EQ";
 declare unique_id "LAti";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 //----------------------------------------------------------------- constants
 Nch      = 2;     // stereo
 N        = 1;     // shelf order (shelf-based modes)
@@ -38,19 +43,17 @@ dsres  = uiBottomCenter(hslider("[5] DS Resonance [style:knob][unit:dB][symbol:d
 //----------------------------------------------------------------- process
 process = par(i, Nch, tiltMono);
 
-// all channels run every mode and select the active one — click-free switching.
-// convention: tilt > 0 boosts highs / cuts lows (brighter); every mode pivots at freq.
-// (dualShelf, the asymmetric spread variant, is kept below but not exposed in the menu.)
+// Every mode runs and the active one is selected (click-free switching).
+// tilt > 0 boosts highs / cuts lows; every mode pivots at freq.
+// dualShelf (asymmetric spread) is defined but not exposed in the menu.
 tiltMono = _ <: (linear, shelfRes, dualShelfSym) : ba.selectn(3, mode)
 with {
     ntilt = 0 - tilt;
 
     // Mode 0 — Linear: constant-slope tilt (straight line on log-f), pivoting at freq.
-    //   alpha is the slope in nepers/neper (+-0.4 here => ~+-2.4 dB/oct at +-12 dB).
-    //   spectral_tilt is A(alpha)*(f/LinF0)^alpha in-band, so (LinF0/freq)^alpha alone
-    //   leaves a fixed offset; Koff (dB) cancels A(alpha) so the curve crosses 0 dB
-    //   exactly at freq (gain compensated). Koff is a polynomial fit measured against
-    //   this exact design (LinF0/LinF1/order) over alpha in [-0.4,0.4], err < 0.01 dB.
+    //   alpha is the slope in nepers/neper (+-0.4 => ~+-2.4 dB/oct at +-12 dB).
+    //   Koff (dB) cancels spectral_tilt's A(alpha) so the curve crosses 0 dB at freq;
+    //   polynomial fit for this LinF0/LinF1/order over alpha in [-0.4,0.4], err < 0.01 dB.
     alpha    = tilt / 30;
     Koff     = alpha * (4.70119 + alpha * (4.70851 - 0.13213 * alpha));
     compGain = pow(LinF0 / freq, alpha) * ba.db2linear(0 - Koff);
@@ -60,10 +63,9 @@ with {
     shelfRes  = fi.svf.ls(freq, res, ntilt) : fi.svf.hs(freq, res, tilt);
 
     // Mode 2 — Dual Shelf + Spread: two shelves pushed apart around freq.
-    //   The two overlapping first-order shelves leave a residual boost at freq
-    //   (always upward, grows with tilt, shrinks with spread). For N=1 it is
-    //   exactly |H(freq)| = sqrt(1 + dsD^2), with dsD = spread*(a-b)/(1+spread^2),
-    //   a = 10^(-tilt/20), b = 10^(tilt/20). Divide it out so the tilt pivots at 0 dB.
+    //   The overlapping shelves leave a boost at freq of sqrt(1 + dsD^2) (N=1),
+    //   dsD = spread*(a-b)/(1+spread^2), a = 10^(-tilt/20), b = 10^(tilt/20);
+    //   dividing it out pivots the tilt at 0 dB.
     dsA       = ba.db2linear(ntilt);
     dsB       = ba.db2linear(tilt);
     dsD       = spread * (dsA - dsB) / (1 + spread * spread);
@@ -73,22 +75,15 @@ with {
               : *(dsPivot);
 
     // Mode 2 — Dual Shelf (symmetric): a true mirror-image tilt about freq.
-    //   Symmetry needs fH*fL = 10^(tilt/20) * freq^2 (geometric pole/zero mirror through
-    //   wc = 2*PI*freq). Splitting that factor as a sqrt onto BOTH corners centres them on
-    //   freq*sqrt(10^(tilt/20)) and lets spread widen the transition monotonically
-    //   (spread = 1 => a single shelf, steepest; larger spread => wider). Putting the whole
-    //   factor on the low corner alone (as before) made the corners cross over and converge
-    //   for spread < 10^(tilt/40), so the tilt narrowed instead of widening. |H| is still
-    //   antisymmetric in dB and pivots at 0 dB with no compensation (exact for N=1).
+    //   Symmetry needs fH*fL = 10^(tilt/20) * freq^2; the factor is split as a sqrt
+    //   onto both corners, so spread widens the transition monotonically (spread = 1
+    //   => single shelf). |H| is antisymmetric in dB and pivots at 0 dB (exact for N=1).
     dsBh         = ba.db2linear(tilt / 2);   // sqrt(10^(tilt/20)) — corner-centre offset
     symShelf     = fi.highshelf(N, tilt, freq * dsBh * spread)
                  : fi.lowshelf(N, ntilt, freq * dsBh / spread);
 
-    //   Resonance (dsres, dB): a mirror-placed bell pair at the two corners — a peak at
-    //   freq*spread and its mirror dip at freq/spread (product freq^2 => still symmetric,
-    //   still pivots at 0). Both bells share dsQ, which rises with dsres so the bump
-    //   starts wide/gentle and sharpens as resonance is pushed up. Sign follows tilt so
-    //   it always emphasises the shelf's own direction; at dsres = 0 the bells are flat.
+    //   Resonance (dsres, dB): peak at freq*spread, mirror dip at freq/spread, sign
+    //   following tilt. dsQ rises with dsres; at dsres = 0 the bells are flat.
     dsSgn        = select2(tilt < 0, dsres, 0 - dsres);
     dsQ          = DSQmin + (dsres / 12) * (DSQmax - DSQmin);
     resBells     = fi.svf.bell(freq * spread, dsQ, dsSgn)

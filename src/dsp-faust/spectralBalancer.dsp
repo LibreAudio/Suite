@@ -6,60 +6,30 @@ declare license "GPL-3.0-or-later";
 declare name "Spectral Balancer";
 declare unique_id "LAsb";
 
+// For some parts of this file, a large language model was involved as a coding assistant.
+// The ideas, the design decisions and the listening behind it are purely human.
+// More info about who we are, why we do Libre Audio, and how we work:
+// https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
+
 //=============================================================================
 // SPECTRAL BALANCER
 //
-// Stereo in, stereo out, fully linked: the whole analysis runs on the mono sum
-// of both channels, so L and R always receive the identical correction and the
-// stereo image is never moved.
+// Stereo, fully linked: analysis runs on the mono sum, both channels get the
+// same correction.
 //
-// How it works, in the order the signal flows:
-//
-//   1. ANALYSIS. The detector signal (the mono sum) is split into Nbands
-//      constant-Q bandpasses, spaced logarithmically between fLo and fHi. Each
-//      band and the unfiltered fullrange signal get the same envelope detector
-//      (RMS with independent attack/release). The band levels are K-weighted -
-//      see weightDb, which folds the shelf in as a constant per band.
-//
-//   2. NORMALISED CURVE. Every band level is expressed relative to a fullrange
-//      envelope built with that band's own time constants. That makes the curve
-//      independent of how loud the programme is - it is the *shape* of the
-//      spectrum, not its level. The bands are constant-Q (equal width on a log
-//      axis), so before weighting a pink spectrum reads flat; with the
-//      K-weighting shelf in, pink reads as the shelf itself, rising to +4 dB
-//      above ~3 kHz, and a flat target therefore asks for a spectrum that is
-//      flat to a loudness meter rather than flat to an energy meter.
-//
-//   3. TARGET. Nbands target sliders, plus a global Tilt in dB/octave, define
-//      the wanted shape. Curve and target are compared band by band.
-//
-//   4. LEVEL NEUTRALITY. The band-weighted mean is removed from the deviation
-//      before it becomes gain, so the corrections always sum to zero: the
-//      balancer changes tonal balance only, never overall loudness. A uniform
-//      offset between curve and target is a level difference, not a balance
-//      problem, and is ignored.
-//
-//   5. GATING. Two gates keep the correction out of silence and out of empty
-//      parts of the spectrum:
-//        - Threshold: fullrange level below it -> correction fades to nothing.
-//          It scales the gains after the ballistics, so it does not have to
-//          wait for Release to be heard.
-//        - Band Range: a band sitting more than that far below the average
-//          band carries no usable programme (a band-limited source, air above
-//          16 kHz on an MP3). It is neither corrected nor counted in the mean,
-//          which stops the balancer from boosting hiss into existence.
-//
-//   6. CORRECTION. One svf bell per band, in series, on each channel. Bell
-//      gains follow the deviation through the Attack/Release ballistics - tilted
-//      across the spectrum by Band Speed, so the top tracks faster than the
-//      bottom, which needs the long window its cycles ask for - scaled
-//      by Strength and clipped to +-Range. Because neighbouring bells overlap,
-//      the wanted curve is first run through the inverse of the bank's overlap
-//      (see kern), so a correction lands at the size it was asked for instead of
-//      being piled up by its neighbours.
-//
-// Kinship: Voxengo TEOTE works from the same idea (a level-normalised spectrum
-// steered towards a target curve); nothing here is taken from it.
+//   1. Analysis: Nbands log-spaced constant-Q bandpasses plus fullrange, RMS
+//      envelopes with attack/release; band levels K-weighted (weightDb).
+//   2. Curve: each band relative to a fullrange envelope with the band's own
+//      time constants (spectral shape, independent of level).
+//   3. Target: per-band sliders plus a global Tilt in dB/octave.
+//   4. Level neutrality: the weighted mean deviation is removed, so the
+//      corrections sum to zero.
+//   5. Gating: Threshold (fullrange level, applied after the ballistics) and
+//      Band Range (bands far below the average are neither corrected nor
+//      counted).
+//   6. Correction: one svf bell per band in series; gains through ballistics
+//      tilted by Band Speed, scaled by Strength, clipped to +-Range, and
+//      de-overlapped (kern).
 //=============================================================================
 
 process = balancer;
@@ -69,9 +39,7 @@ Nbands = 20;        // analysis bands = correction bells = target sliders
 fLo    = 30.0;      // Hz, centre of the lowest band
 fHi    = 16000.0;   // Hz, centre of the highest band
 
-// Log-spaced band centres. Clamped below Nyquist so a 32 kHz session cannot
-// park a filter on the unit circle. ma.SR is fixed at init, so every one of
-// these coefficients is still computed once, not per sample.
+// Log-spaced band centres, clamped below Nyquist.
 bandRatio  = pow(fHi/fLo, 1.0/(Nbands - 1));            // ~1.392, i.e. 0.477 oct
 fc(i)      = min(fLo * pow(bandRatio, i), 0.45*ma.SR);
 fRef       = sqrt(fLo*fHi);                             // tilt pivot, ~693 Hz
@@ -84,16 +52,9 @@ qAnalysis = qOct(octSpacing);               // analysis bandpasses: one spacing 
 bellWidth = 1.0;                            // correction bells, in band spacings
 qBell     = qOct(octSpacing*bellWidth);
 
-// De-overlap kernel. The bells overlap, so the correction the cascade actually
-// produces at a band centre is not that band's bell gain but the sum of every
-// bell's response there: applied = W . g, with W(i,j) = bellW(|i-j|) (a peaking
-// filter's small-signal dB response follows the normalised bandpass magnitude
-// of its own shape). Left uncompensated, a broad correction comes out ~3x too
-// big and a narrow one about right - the bank is a lowpass across band index.
-//
-// So the wanted curve is run through the inverse, g = W^-1 . want, which for
-// this bank is a short symmetric FIR across the band index: a mild sharpener.
-// The taps are the centre row of inv(W) for the geometry below, computed with
+// De-overlap kernel. Overlapping bells sum: applied = W . g, W(i,j) = bellW(|i-j|).
+// The wanted curve is run through g = W^-1 . want, a short symmetric FIR across
+// the band index. Taps are the centre row of inv(W), computed with
 //
 //   import numpy as np, math
 //   N, fLo, fHi = 20, 30., 16000.
@@ -101,14 +62,7 @@ qBell     = qOct(octSpacing*bellWidth);
 //   w = lambda d: 1/math.sqrt(1 + (Q*(r**abs(d) - r**-abs(d)))**2)
 //   print(np.linalg.inv([[w(i-j) for j in range(N)] for i in range(N)])[N//2])
 //
-// Regenerate them if Nbands, fLo, fHi or bellWidth change - the shape barely
-// moves (the bank is self-similar on a log axis) but the tails need more taps
-// the closer the bands sit. With these six a single band out of line lands
-// within 0.1%, a one-octave feature within 0.2%, a three-octave one within 1%.
-// A curve that ramps across the whole range (a full-scale Tilt) is the hard
-// case for any finite bank: it comes out at about two thirds, the shortfall
-// sitting at the outermost bands, which have nothing beyond the ends to lean
-// on.
+// Regenerate if Nbands, fLo, fHi or bellWidth change.
 kTaps    = 5;                 // kernel half-width, in bands
 kern(0)  =  1.4719;
 kern(1)  = -0.5128;
@@ -118,43 +72,20 @@ kern(4)  = -0.0119;
 kern(5)  = -0.0070;
 bandIdx(k) = max(0, min(Nbands - 1, k));   // edge bands repeat, folded at compile time
 
-// Nyquist warping compensation. The bilinear map squeezes a constant-Q band as
-// it nears Nyquist: the SVF peak still sits exactly on fc, but the skirt above
-// it is compressed, so the band collects less energy than the same filter would
-// in the analog domain and reads low - about 4 dB at 16 kHz / 44.1 kHz. On pink
-// programme that looks like a droop at the top of the spectrum, and the
-// balancer would dutifully boost it. warpDb puts it back. It is the shortfall
-// in -3 dB bandwidth, BW = g*SR/(pi*(1+g^2)) against the unwarped fc/Q, plus a
-// small quadratic term that brings it in line with the exact pink-weighted
-// integral of the warped response (within 0.1 dB up to 16 kHz at 44.1 kHz).
-// Runs on ma.SR, so it is computed once at init, not per sample.
+// Nyquist warping compensation: bands near Nyquist collect less energy and read
+// low (about 4 dB at 16 kHz / 44.1 kHz). warpDb is the -3 dB bandwidth
+// shortfall, BW = g*SR/(pi*(1+g^2)) vs fc/Q, plus a small quadratic term.
 gTan(i)   = tan(ma.PI*fc(i)/ma.SR);
 relBW(i)  = gTan(i)*ma.SR / (ma.PI*(1.0 + gTan(i)*gTan(i))*fc(i));
 warpDb(i) = x - 0.03*x*x with { x = min(8.0, 0.0 - 10.0*log10(relBW(i))); };
 
-// The correction bells are squeezed by the same warping, and what suffers
-// there is coverage rather than level: a 16 kHz bell at 44.1 kHz spans a third
-// of the octave range it was meant to, leaving a hole between it and its
-// neighbour, so a broad correction at the top never reaches the size it was
-// asked for. Widening the bell by the same factor puts its skirts back where
-// the band spacing expects them - worth about 0.5 dB on a full-scale Tilt at
-// 16 kHz. Capped at twice nominal width, past which the low skirt reaches
-// further down than it repairs.
+// Correction bells are widened by the same factor (capped at 2x) to keep
+// their coverage near Nyquist.
 qBellOf(i) = max(qBell*relBW(i), 0.5*qBell);
 
-// Detector weighting: the high shelf of ITU-R BS.1770 K-weighting, with the
-// standard's own parameters, as a per-band constant added to the measurement.
-// The standard's RLB high-pass is deliberately left out - the 30-60 Hz bands
-// should stay fully visible to the balancer rather than be discounted.
-//
-// It is an offset rather than a filter in the detector path because after the
-// curve's mean is removed the two are identical, and the offset costs nothing,
-// keeps the meters reading in weighted dB, and leaves the fullrange envelope
-// unweighted so that Threshold stays a plain broadband gate. Consequence worth
-// knowing: with the sliders flat the balancer now aims for a spectrum that is
-// flat *weighted*, i.e. about 4 dB below pink above 3 kHz.
-//
-// Magnitude of the RBJ analog high-shelf prototype at each band centre:
+// Detector weighting: the BS.1770 K-weighting high shelf (no RLB high-pass) as a
+// per-band dB offset; the fullrange envelope stays unweighted. Flat sliders aim
+// for a spectrum flat when weighted. RBJ analog high-shelf magnitude:
 //   |H|^2 = A^2 * ((1 - A x^2)^2 + A x^2/Q^2) / ((A - x^2)^2 + A x^2/Q^2)
 kwGain = 3.999843853973347;   // dB, BS.1770 stage 2
 kwFreq = 1681.974450955533;   // Hz
@@ -168,11 +99,8 @@ with {
     den = (kwA - x2)*(kwA - x2) + im2;
 };
 
-// One-pole coefficient for a tau in seconds. ba.tau2pole is exp(-1/(tau*SR)),
-// and this graph would ask for about a hundred of those per sample - two per
-// detector plus one per gain smoother. Over the range these knobs cover
-// 1/(tau*SR) never exceeds ~0.02, where the first term of the series is within
-// 1% on tau, so a divide does the job the exponential was doing.
+// One-pole coefficient for tau in s: first-order approximation of
+// exp(-1/(tau*SR)), within 1% over these ranges.
 pole(tau) = 1.0 - 1.0/max(1.0, tau*ma.SR);
 
 gateKnee   = 6.0;   // dB, soft knee of both gates
@@ -181,19 +109,8 @@ maxLookaheadSamples = 9600;   // 50 ms at 192 kHz; also sizes the host's
                               // latency buffer (see src/templates/config.h.in)
 
 //----------------------------------------------------------------- UI groups
-// Two rows.
-//
-// CONTROLS is three knob groups side by side, reading left to right in the
-// order the signal is thought about: how it is measured, how much to act on
-// it, how the acting moves.
-//
-// BANDS underneath is the per-band display: three strips of Nbands stacked so
-// the columns line up under each other - what you asked for, what the balancer
-// measured, what it did about it.
-//
-// Faust orders a group's children by comparing the [n] prefix as text rather
-// than as a number, so every index here stays a single digit and each group
-// counts from 0.
+// CONTROLS: analysis, amount, correction. BANDS: target, measured and applied
+// strips. [n] prefixes stay single-digit (Faust sorts them as text).
 uiControls(x)   = hgroup("[0]CONTROLS", x);
 uiAnalysis(x)   = uiControls(hgroup("[0]ANALYSIS", x));
 uiAmount(x)     = uiControls(hgroup("[1]AMOUNT", x));
@@ -226,18 +143,14 @@ tilt = uiAmount(hslider("[2]Tilt[unit:dB/oct][style:knob][symbol:tilt]
        octave), negative = darker, positive = brighter]",
                               0, -3, 3, 0.05));
 
-// Deviations smaller than this are left alone - keeps the balancer from
-// chasing the last dB of a spectrum that is already close enough.
+// Deviations smaller than this are left alone.
 tolerance = uiAmount(hslider("[3]Tolerance[unit:dB][style:knob][symbol:tolerance]
       [label:Tolerance][accentcolor:04]
       [tooltip: Deadband. A band whose deviation from the target is smaller
        than this gets no correction at all]",
                                    1, 0, 6, 0.1));
 
-//--- left: ANALYSIS - how the spectrum is measured, and when it counts at all.
-//    Faust orders a group's knobs by comparing the [n] prefix as text, not as a
-//    number, so each group counts from 0 rather than running 0..11 across all
-//    three - "[10]" would sort ahead of "[8]".
+//--- left: ANALYSIS - how the spectrum is measured, and when it counts
 envAttack = uiAnalysis(hslider("[0]Env Attack[unit:ms][scale:log][style:knob][symbol:env_attack]
       [label:Env Att][accentcolor:06][bracket:ANALYSIS]
       [tooltip: Integration time of the level detectors on the way up]",
@@ -275,9 +188,7 @@ release = uiCorrection(hslider("[1]Release[unit:ms][scale:log][style:knob][symbo
       [tooltip: How fast a correction falls back towards flat]",
                                 500, 20, 5000, 1)) / 1000;
 
-// Correction speed across the spectrum. Low bands need long windows - a 30 Hz
-// cycle is 33 ms on its own - while the top of the spectrum can be tracked in
-// a few milliseconds without the gain audibly moving.
+// Correction speed across the spectrum: low bands slower, high bands faster.
 bandSpeed = uiCorrection(hslider("[2]Band Speed[style:knob][scale:log][symbol:band_speed]
       [label:Speed][accentcolor:02][bracket:CORRECTION]
       [tooltip: How much faster the top of the spectrum corrects than the
@@ -287,20 +198,14 @@ bandSpeed = uiCorrection(hslider("[2]Band Speed[style:knob][scale:log][symbol:ba
        knob is turned. It tilts the measurement windows with them]",
                                   4, 1, 32, 0.1));
 
-// The times spread geometrically around the middle band: the bottom band is
-// sqrt(bandSpeed) slower than the knobs say, the top band that much faster.
-// Walked band to band as a running product, so the whole bank costs one pow
-// and one sqrt per sample rather than an exponential each. The min() is a
-// fence, not a limit: without it Faust's simplifier recognises the chain of
-// multiplies and folds each rung back into pow(step, i), handing back the 32
-// transcendentals the ladder exists to avoid. The bound is unreachable - the
-// factor never leaves [1/6, 6].
+// Times spread geometrically around the middle band (bottom sqrt(bandSpeed)
+// slower, top that much faster), as a running product. The unreachable min()
+// stops Faust folding the product back into a pow per band.
 speedStep  = pow(max(1.0, bandSpeed), 0.0 - 1.0/(Nbands - 1));
 speedOf(0) = sqrt(max(1.0, bandSpeed));
 speedOf(i) = min(1.0e30, speedOf(i - 1)*speedStep);
 
-// Delays the audio while the detector keeps reading the signal as it arrives,
-// so a correction is already in place by the time the sound reaches the bells.
+// Delays the audio; the detector reads it undelayed.
 lookaheadMs = uiCorrection(hslider("[3]Lookahead[unit:ms][style:knob][symbol:lookahead]
       [label:Lookahead][accentcolor:02][bracket:CORRECTION]
       [tooltip: Delays the audio so the correction is already in place when the
@@ -310,11 +215,8 @@ lookaheadMs = uiCorrection(hslider("[3]Lookahead[unit:ms][style:knob][symbol:loo
 
 lookaheadSamples = int(lookaheadMs * ma.SR / 1000);
 
-// A passive widget with this exact symbol is what the build turns into the
-// plugin's reported latency (see the latency_samples cases in
-// src/templates/dsp.cpp.in), so the host delay-compensates Lookahead. There
-// must be exactly one of it, which is why it hangs off the detector below
-// rather than off either channel's delay line.
+// The build reports this symbol as plugin latency (src/templates/dsp.cpp.in).
+// Exactly one instance, on the detector.
 latencyMeter = uiCorrection(hbargraph("[4]latency_samples[symbol:latency_samples][label:Latency]",
                                    0, maxLookaheadSamples));
 
@@ -327,9 +229,7 @@ targetSlider(i) = uiTarget(vslider("[%2i]Band %2i[unit:dB][symbol:target_%{i}]
 //----------------------------------------------------------------- balancer
 balancer(l, r) = (l : lookahead : correction), (r : lookahead : correction)
 with {
-    // Fully linked: one detector, one set of gains, both channels. The two
-    // `correction` instances are structurally identical, so Faust shares the
-    // whole analysis between them - it is built once, not once per channel.
+    // One detector and one set of gains for both channels (shared by Faust).
     m          = attach(detector(l, r), lookaheadSamples : latencyMeter);
     correction = (gains, _) : bells;
 
@@ -338,10 +238,7 @@ with {
     detector(a, b) = 0.5*(a + b);
     lookahead      = de.delay(maxLookaheadSamples, lookaheadSamples);
 
-    // Mean-square envelope with independent attack/release. It stays in the
-    // power domain: the curve only ever uses ratios of these, and 10*log10 of
-    // a power ratio is the same dB as 20*log10 of an amplitude ratio, so the
-    // square root would only be undone again.
+    // Mean-square envelope with attack/release (only ratios are used, so no sqrt).
     envPow(att, rel) = _ <: * : loop ~ _
     with {
         loop(y, x) = x*(1.0 - p) + p*y
@@ -351,22 +248,9 @@ with {
 
     bandpass(i) = fi.svf.bp(fc(i), qAnalysis) : /(qAnalysis);  // unity at centre
 
-    // Band Speed tilts the measurement windows along with the correction: a
-    // 30 Hz band cannot be measured through a 20 ms window - that is shorter
-    // than one cycle - while the top of the spectrum has nothing to gain from
-    // waiting.
-    //
-    // Which is why each band is normalised against a fullrange envelope built
-    // with that band's own time constants, rather than against one shared
-    // broadband reading. Compare a fast detector with a slow one and every
-    // change in level tilts the curve while the two catch up - and when the
-    // programme stops, the two free-fall at different rates and the curve
-    // drifts tens of dB out of a decaying tail. Like against like, a decay
-    // cancels exactly: both envelopes fall together and the ratio holds still.
-    //
-    // The plain fullrange envelope stays too, but only as the level watchdog
-    // for the Threshold gate, which must keep reading while everything else
-    // is frozen.
+    // Band Speed tilts the measurement windows too. Each band is normalised
+    // against a fullrange envelope with its own time constants, so level
+    // changes and decays cancel. The plain fullrange envelope feeds Threshold.
     fullDb = m : envPow(envAttack, envRelease) : powDb;
 
     bandPow(i)    = m : bandpass(i) : envPow(envAtt(i), envRel(i));
@@ -375,28 +259,16 @@ with {
     envRel(i)    = envRelease*speedOf(i);
 
     //---------------------------------------------------------- the curve
-    // Level-normalised spectrum: each band relative to the fullrange level -
-    // but only measured while there is programme to measure.
-    //
-    // On top of the matched references, the curve only updates while the level
-    // gate is wide open. Under the threshold there is nothing left to measure
-    // but the noise floor, so a pause holds the last confident reading and
-    // playback resumes with the correction where it left off, rather than
-    // re-learning it from whatever was decaying at the time.
+    // Level-normalised spectrum, updated only while the level gate is open
+    // (pauses hold the last reading).
     analysing  = gateRaw >= 1.0;
     specRaw(i) = 10.0*log10(max(ma.MIN, bandPow(i)) / max(ma.MIN, refPow(i)))
                + warpDb(i) + weightDb(i)
                : ba.sAndH(analysing);
 
-    // Plain mean of the raw curve. It is the reference for "does this band
-    // still carry programme", and it is deliberately unweighted: the gate must
-    // not chase its own output. Note that normalising against fullDb cancels
-    // here, so the gate reads pure spectral shape - no calibration constant.
-    // From here the band values travel as a bus and every cross-band quantity
-    // is a route over it. Written the obvious way - each band reaching for the
-    // mean, the mean reaching for every band, all of it inside three more sums
-    // - the compiler expands that measurement chain some three thousand times
-    // and the build takes seven seconds instead of one. Same generated code.
+    // Unweighted mean of the raw curve, the Band Range reference. Band values
+    // travel as a bus and cross-band quantities are routes over it (keeps
+    // compile time low).
     curveBus = par(i, Nbands, specRaw(i));
 
     // Lay a copy of one scalar beside every signal on an n-bus.
@@ -406,24 +278,16 @@ with {
     // Interleave two n-buses into n pairs.
     pairUp(n) = route(2*n, 2*n, par(i, n, ((i + 1, 2*i + 1), (n + i + 1, 2*i + 2))));
 
-    // Global gate on the fullrange level. It multiplies the gains *after* the
-    // ballistics, not the deviation before them: inside the smoother the gate
-    // could only take effect as fast as Release let it, which meant the
-    // correction carried on for seconds after the signal had dropped below the
-    // threshold - a threshold that visibly did nothing. Out here it means what
-    // it says. si.smoo keeps the transition itself from stepping.
+    // Global gate on the fullrange level, applied to the gains after the
+    // ballistics so it acts immediately; si.smoo prevents steps.
     gateRaw   = (fullDb - threshold) / gateKnee : clamp01;
     levelGate = gateRaw : si.smoo;
 
     // Target curve: sliders plus the global tilt, in dB/octave around fRef.
     targetRaw(i) = targetSlider(i) + tilt*log(fc(i)/fRef)/log(2.0);
 
-    // curve bus -> weight bus. 1 while the band sits within bandRange of the
-    // average band, fading out below that: bands that fall out hold no
-    // programme, so they are neither corrected nor counted in the mean. The
-    // mean it is measured against is the plain one, deliberately unweighted -
-    // the gate must not chase its own output. Normalising against the
-    // fullrange level cancels here, so this reads pure spectral shape.
+    // curve bus -> weight bus: 1 within bandRange of the unweighted mean band,
+    // fading out below.
     weights = si.bus(Nbands) <: (si.bus(Nbands), (si.bus(Nbands) :> _ : /(Nbands)))
             : withScalar(Nbands)
             : par(i, Nbands, weightOf)
@@ -431,10 +295,8 @@ with {
         weightOf(c, mean) = (c - mean + bandRange) / gateKnee : clamp01;
     };
 
-    // (curve bus, weight bus) -> the two cross-band scalars the bands need:
-    // the weighted mean of the deviation, which is taken out of every band so
-    // the bells can never add up to a plain gain change, and the weighted mean
-    // of the curve, which is what the spectrum meters are drawn against.
+    // (curve bus, weight bus) -> weighted mean deviation (removed from every
+    // band) and weighted mean curve (meter reference).
     stats = si.bus(2*Nbands) : pairUp(Nbands) <: (wSum, cSum, tSum) <: (devMean, specWMean)
     with {
         wSum = par(i, Nbands, (!, _))                              :> _ : max(ma.EPSILON);
@@ -476,9 +338,8 @@ with {
                : par(i, Nbands, par(k, taps, *(kern(abs(k - kTaps)))) :> _)
     with { taps = 2*kTaps + 1; };
 
-    // Nbands gains and the audio in, one channel of corrected audio out. The
-    // gains arrive as a bus, so the cascade is peeled from the top band down,
-    // each stage taking the gain sitting next to the signal.
+    // Nbands gains and the audio in, one channel out; cascade peeled from the
+    // top band down.
     bells = bc(Nbands)
     with {
         bc(0) = _;
@@ -486,11 +347,8 @@ with {
     };
     bellAt(i, g, x) = x : bell(fc(i), qBellOf(i), g);
 
-    // fi.svf.bell, transcribed with two changes: the dB gain is taken to linear
-    // with an exp rather than a pow (10^(g/40) = e^(g*ln10/40)), and the tick's
-    // divisor is formed once as a reciprocal. Both channels are handed the same
-    // gain, so all of this coefficient work is shared between them - 32 of each
-    // per sample rather than 64. Verified against fi.svf.bell to 1e-15.
+    // fi.svf.bell with exp instead of pow (10^(g/40) = e^(g*ln10/40)) and a
+    // precomputed reciprocal; coefficients are shared by both channels.
     bell(f, q, gDb) = tick ~ (_,_) : !,!,si.dot(3, mix)
     with {
         a   = exp(gDb*(log(10.0)/40.0));
