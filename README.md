@@ -47,7 +47,7 @@ the same everywhere.
  - macOS
  - Windows
 
-If building from source: anything that supports C++17, Faust and POSIX; OpenGL and X11 required for UIs
+Additionally if building from source: anything that supports C++17, Faust and POSIX; OpenGL and X11 required for UIs
 
 **Formats:**
 
