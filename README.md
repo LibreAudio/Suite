@@ -41,9 +41,20 @@ the same everywhere.
 
 ## Platforms and formats
 
-**Operating Systems:** Linux · macOS · Windows
+**Operating Systems:**
 
-**Formats:** VST3 · LV2 · CLAP · AUv2
+ - Linux
+ - macOS
+ - Windows
+
+If building from source: anything that supports C++17, Faust and POSIX; OpenGL and X11 required for UIs
+
+**Formats:**
+
+ - AUv2 (macOS only)
+ - CLAP
+ - LV2
+ - VST3
 
 ## Status
 
