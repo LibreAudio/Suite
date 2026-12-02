@@ -1,14 +1,8 @@
 <div align="center">
-
 <img src="docs/assets/LAS_Logo+Wordmark.png" alt="Libre Audio Suite" width="70%">
-
-## A toolbox of 20+ beautiful sounding free and open source audio plugins
-
-
+<h2>A toolbox of 20+ beautiful sounding free and open source audio plugins</h2>
 <img src="docs/assets/5-plugins.png" alt="Five of the plugins" width="100%">
-
-[libreaudio.org](https://libreaudio.org/)
-
+<a href="https://libreaudio.org/">libreaudio.org</a>
 </div>
 
 ---
@@ -22,6 +16,7 @@ The **Libre Audio Suite** is a set of essential everyday-use audio plugins for m
 Our plugins and processors feature carefully crafted DSP by [Klaus Scheuermann](https://4ohm.de/) and [Filipe Coelho](https://falktx.berlin/) with ♥ in Berlin.
 
 ## Follow us
+
 [libreaudio.org](https://libreaudio.org) · [mastodon](https://chaos.social/@libreaudio)
 
 ## Easy and Expert
@@ -76,5 +71,8 @@ GPL-3.0-or-later
 ---
 
 <div align="center">
-<sub>Supported by the <a href="https://www.prototypefund.de/">Prototype Fund</a>.<br> The typeface used in the branding is <a href="https://www.fontshare.com/fonts/chillax">Chillax</a> by Manushi Parikh, Indian Type Foundry, under the ITF Free Font License.</sub>
+<sub>
+Supported by the <a href="https://www.prototypefund.de/">Prototype Fund</a>.<br>
+The typeface used in the branding is <a href="https://www.fontshare.com/fonts/chillax">Chillax</a> by Manushi Parikh, Indian Type Foundry, under the ITF Free Font License.
+</sub>
 </div>
