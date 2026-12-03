@@ -60,6 +60,12 @@ public:
         return widget;
     }
 
+    template<class W>
+    const W* findFirstWidgetOfClass() const noexcept
+    {
+        return _findFirstWidgetOfClass<W>(this);
+    }
+
     uint getFirstWidgetWidth() const noexcept
     {
         DISTRHO_SAFE_ASSERT_RETURN(! Layout::widgets.empty(), 0);
@@ -86,6 +92,24 @@ public:
         DISTRHO_SAFE_ASSERT_RETURN(! Layout::widgets.empty(), 0);
 
         return static_cast<LabWidget*>(Layout::widgets.back().widget)->getHeight();
+    }
+
+private:
+    template<class W>
+    static const W* _findFirstWidgetOfClass(const SubWidget* const self) noexcept
+    {
+        if (const W* const widget = dynamic_cast<const W*>(self))
+            return widget;
+
+        const std::list<SubWidget*> children = self->getChildren();
+
+        for (const SubWidget* subwidget : children)
+        {
+            if (const W* const widget = _findFirstWidgetOfClass<W>(subwidget))
+                return widget;
+        }
+
+        return nullptr;
     }
 };
 

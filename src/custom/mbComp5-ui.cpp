@@ -398,7 +398,7 @@ private:
         return std::max(freq, minFreq);
     }
 
-    Size<uint> getGraphSize() const noexcept final
+    Rectangle<uint> getGraphRect() const noexcept final
     {
         const LabMetrics<R> m { this };
 
@@ -408,7 +408,7 @@ private:
                 : Reference::Widgets::CardGroup::height + R::margin * 0.5f
             )) * fScaleFactor;
 
-        return { getWidth(), d_roundToUnsignedInt(gh) };
+        return { 0, 0, getWidth(), d_roundToUnsignedInt(gh) };
     }
 
     void onNanoDisplay() final
@@ -439,7 +439,7 @@ private:
         strokeWidth(fScaleFactor);
         textLetterSpacing(R::GridLabel::letterSpacing * fScaleFactor);
 
-        const float gh = getGraphSize().getHeight();
+        const float gh = getGraphRect().getHeight();
 
         fGraph->setFreqs({ fFreqs[1], fFreqs[2], fFreqs[3], fFreqs[4] });
 

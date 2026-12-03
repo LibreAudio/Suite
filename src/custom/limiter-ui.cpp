@@ -116,7 +116,7 @@ public:
     LimiterCentralAreaWidget(LabWidget* const parent)
         : BaseWidget(parent) {}
 
-    Size<uint> getGraphSize() const noexcept final
+    Rectangle<uint> getGraphRect() const noexcept final
     {
         const LabMetrics<R> m { this };
 
@@ -125,7 +125,12 @@ public:
                                                     : getExpertWidget()->getLastWidgetHeight()
         );
 
-        return Size<uint>(getWidth() - m.border * 2, getHeight() - space);
+        return Rectangle<uint>(
+            0,
+            0,
+            getWidth() - m.border * 2,
+            getHeight() - space
+        );
     }
 };
 

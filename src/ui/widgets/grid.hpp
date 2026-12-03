@@ -43,6 +43,13 @@ class GridWidget final : public LabReferenceWidget<Reference::Widgets::Grid>,
 public:
     explicit GridWidget(LabWidget* const parent,
                         const float min,
+                        const float max,
+                        const float step,
+                        const char* const unit = "")
+        : GridWidget(parent, min, min, max, step, unit) {}
+
+    explicit GridWidget(LabWidget* const parent,
+                        const float min,
                         const float start,
                         const float max,
                         const float step,

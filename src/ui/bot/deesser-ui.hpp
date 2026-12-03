@@ -1266,7 +1266,7 @@ public:
         DISTRHO_SAFE_ASSERT(getWaveformWidget() != nullptr);
     }
 
-    Size<uint> getGraphSize() const noexcept final
+    Rectangle<uint> getGraphRect() const noexcept final
     {
         const LabMetrics<R> m { this };
         const LabMetrics<DeEsserPageReference> pm { this };
@@ -1277,7 +1277,12 @@ public:
                 : getEasyWidget()->getLastWidgetHeight()
         );
 
-        return Size<uint>(getWidth() - m.border * 2, std::max(1u, getHeight() - std::min(getHeight(), space)));
+        return Rectangle<uint>(
+            0,
+            0,
+            getWidth() - m.border * 2,
+            std::max(1u, getHeight() - std::min(getHeight(), space))
+        );
     }
 };
 

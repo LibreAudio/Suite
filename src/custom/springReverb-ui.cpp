@@ -109,7 +109,7 @@ class ReverbCentralAreaWidget final : public CentralAreaWidget<EasyPageWidget, R
     using BaseWidget = CentralAreaWidget<EasyPageWidget, ReverbExpertPageWidget>;
     using BaseWidget::BaseWidget;
 
-    Size<uint> getGraphSize() const noexcept final
+    Rectangle<uint> getGraphRect() const noexcept final
     {
         const LabMetrics<R> m { this };
 
@@ -118,7 +118,12 @@ class ReverbCentralAreaWidget final : public CentralAreaWidget<EasyPageWidget, R
                                                     : getExpertWidget()->getLastWidgetHeight()
         );
 
-        return Size<uint>(getWidth() - m.border * 2, getHeight() - space);
+        return Rectangle<uint>(
+            0,
+            0,
+            getWidth() - m.border * 2,
+            getHeight() - space
+        );
     }
 };
 

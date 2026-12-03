@@ -103,9 +103,9 @@ protected:
         }
     }
 
-    virtual Size<uint> getGraphSize() const noexcept
+    virtual Rectangle<uint> getGraphRect() const noexcept
     {
-        return getSize();
+        return { 0, 0, getSize() };
     }
 
     void setGraphRange(const float min, const float start, const float max)
@@ -116,10 +116,17 @@ protected:
 
     void updateGraphSize()
     {
-        const Size<uint> graphsize = getGraphSize();
+        const Rectangle<uint> graphrect = getGraphRect();
+
+        const LabMetrics<R> m { this };
+        const  uint space = m.border;
+        const Point<int> graphpos(getAbsoluteX() + space, getAbsoluteY() + space);
 
         for (const std::shared_ptr<LabWidget>& w : fGraphWidgets)
-            w->setSize(graphsize);
+        {
+            w->setAbsolutePos(graphpos.getX() + graphrect.getX(), graphpos.getY() + graphrect.getY());
+            w->setSize(graphrect.getSize());
+        }
     }
 
     void onNanoDisplay() override
@@ -135,12 +142,14 @@ protected:
         static_cast<LabWidget*>(fEasy.get())->setAbsolutePos(ev.pos);
         static_cast<LabWidget*>(fExpert.get())->setAbsolutePos(ev.pos);
 
+        const Rectangle<uint> graphrect = getGraphRect();
+
         const LabMetrics<R> m { this };
         const  uint space = m.border;
         const Point<int> graphpos(ev.pos.getX() + space, ev.pos.getY() + space);
 
         for (const std::shared_ptr<LabWidget>& w : fGraphWidgets)
-            w->setAbsolutePos(graphpos);
+            w->setAbsolutePos(graphpos.getX() + graphrect.getX(), graphpos.getY() + graphrect.getY());
     }
 
     // void onResize(const ResizeEvent& ev) override
@@ -157,8 +166,10 @@ protected:
         static_cast<LabWidget*>(fExpert.get())->setSize(getSize());
         updateGraphSize();
 
+        const float borderRadius = getBorderRadius();
+
         for (const std::shared_ptr<LabWidget>& w : fGraphWidgets)
-            dynamic_cast<GraphInterface*>(w.get())->setBorderRadius(getBorderRadius());
+            dynamic_cast<GraphInterface*>(w.get())->setBorderRadius(borderRadius);
 
         BaseWidget::updateSize(updateChildren);
     }

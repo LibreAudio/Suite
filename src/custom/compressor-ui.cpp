@@ -7,6 +7,8 @@
 #include "ui/containers/main-area.hpp"
 #include "ui/containers/top-bar.hpp"
 #include "ui/containers/ui.hpp"
+#include "ui/widgets/glass.hpp"
+#include "ui/widgets/grid.hpp"
 #include "ui/widgets/number-box.hpp"
 #include "ui/widgets/threshold-meter.hpp"
 #include "ui/widgets/switch-box.hpp"
@@ -152,7 +154,7 @@ using CompressorExpertPageWidget = StaticContainerSizeHintPairWidget<
                 NumberBoxWidget<kFaustParameterKnee>,
                 NumberBoxWidget<kFaustParameterRange>
             >,
-            LabEmptyWidget,
+            GlassWidget,
             StaticVerticalCompressorBoxFrameWidget<
                 Fixed,
                 NumberBoxWidget<kFaustParameterDrive>,
@@ -225,6 +227,16 @@ class CompressorCentralAreaWidget final : public CentralAreaWidget<EasyPageWidge
     using BaseWidget = CentralAreaWidget<EasyPageWidget, CompressorExpertPageWidget>;
     using BaseWidget::BaseWidget;
 
+    static constexpr const LibreAudioParameter& kParamThreshold = kFaustParameters[kFaustParameterThreshold];
+
+    const std::array<std::shared_ptr<LabWidget>, 1> _{
+        addGraphWidget<GridWidget>(kParamThreshold.min,
+                                   kParamThreshold.min,
+                                   kParamThreshold.max,
+                                   12.f,
+                                   kParamThreshold.unit),
+    };
+
 public:
     [[nodiscard]] Size<uint> getCentralAreaSize() const noexcept
     {
@@ -234,15 +246,26 @@ public:
         return getSize();
     }
 
-    [[nodiscard]] Size<uint> getGraphSize() const noexcept final
+    [[nodiscard]] Rectangle<uint> getGraphRect() const noexcept final
     {
         if (getCurrentPage(fInterface) == kPageExpert)
-            return Size<uint>(getWidth(), getExpertWidget()->getFirstWidgetHeight());
+        {
+            const std::shared_ptr<CompressorExpertPageWidget> page = getExpertWidget();
+            const GlassWidget* const glass = page->findFirstWidgetOfClass<GlassWidget>();
+
+            return Rectangle<uint>(glass->getAbsoluteX() - page->getAbsoluteX(),
+                                   0,
+                                   glass->getWidth(),
+                                   page->getFirstWidgetHeight());
+        }
 
         const LabMetrics<R> m { this };
 
-        return Size<uint>(getWidth() - m.border * 2,
-                          getHeight() - getEasyWidget()->getLastWidgetHeight() - m.margin + m.border + m.padding);
+        return Rectangle<uint>(
+            0,
+            0,
+            getWidth() - m.border * 2,
+            getHeight() - getEasyWidget()->getLastWidgetHeight() - m.margin + m.border + m.padding);
     }
 
 private:
