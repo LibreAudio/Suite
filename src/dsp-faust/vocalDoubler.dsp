@@ -13,7 +13,7 @@ declare graph "analyzer";
 
 import("stdfaust.lib");
 
-/* Grey-out list — which controls actually reach the output, per mode.
+/* Grey-out list - which controls actually reach the output, per mode.
    '.' = output bit-identical across the control's range (safe to disable).
    Rows in UI order.
 
@@ -37,7 +37,7 @@ import("stdfaust.lib");
       [23] take_pitch             .         .         o
       [24] take_character         .         .         o
       [25] take_width             .         .         o
-    Stage Bottom Right [1] — global
+    Stage Bottom Right [1] - global
       [31] deess_amount           o         o         o
       [32] eq_hp                  o         o         o
       [33] eq_lp                  o         o         o
@@ -314,7 +314,7 @@ tkDuckRampMs = 8;
 // double's own attack lands; short base delays get a shorter duck.
 tkDuckMs(baseMs) = max(4, min(14, baseMs * 0.55));
 
-// rnd is the *unheld* noise stream — it is sampled inside the gap
+// rnd is the *unheld* noise stream - it is sampled inside the gap
 tk_retime(trig, rnd, baseMs, x) = tap * g
 with {
     maxDel = 65536;

@@ -1,5 +1,5 @@
 declare author "Klaus Scheuermann";
-declare description "Pseudo-stereo widener — Haas or comb from one mono-sum delay";
+declare description "Pseudo-stereo widener - Haas or comb from one mono-sum delay";
 declare license "GPL-3.0-or-later";
 declare name "Pseudo Stereo";
 declare unique_id "LAps";
@@ -22,7 +22,7 @@ declare unique_id "LAps";
 
 import("stdfaust.lib");
 
-MAXDEL = 1 << 17;   // delay line size in samples — covers the longest delay up to 192 kHz
+MAXDEL = 1 << 17;   // delay line size in samples - covers the longest delay up to 192 kHz
 
 //----------------------------------------------------------------- UI
 uiBottom(x)      = hgroup("[8]Stage Bottom", x);

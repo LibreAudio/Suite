@@ -190,7 +190,7 @@ scListen = sc_group(checkbox("[9]Listen[symbol:sc_listen][accentcolor:03]
 
 scFreq = 700;
 
-scRes = 0.7; // shelf Q for the tilt pair — flat, no bump at the pivot
+scRes = 0.7; // shelf Q for the tilt pair - flat, no bump at the pivot
 
 scBellQ = 1; // about an octave and a half wide
 

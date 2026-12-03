@@ -245,7 +245,7 @@ scTilt = sc_group(vslider("[3]SC Tilt[unit:dB][symbol:sc_tilt]
 
 scFreq = 700;
 
-scRes = 0.7; // shelf Q for the tilt pair — flat, no bump at the pivot
+scRes = 0.7; // shelf Q for the tilt pair - flat, no bump at the pivot
 
 //---- saturation ----
 

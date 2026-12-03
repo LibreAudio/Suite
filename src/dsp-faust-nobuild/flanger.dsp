@@ -26,7 +26,7 @@ import("stdfaust.lib");
 // Sync: each mode has a Rate knob and a Division menu; Sync picks which is read
 // and BPM is shared. A division is one full sweep per note value.
 
-/* Grey-out list — which controls actually reach the output, per mode.
+/* Grey-out list - which controls actually reach the output, per mode.
    '.' = output bit-identical across the control's range (safe to disable).
    Rows in UI order.
 
@@ -57,7 +57,7 @@ import("stdfaust.lib");
       [24] bp_div                 .       .       t
       [25] bp_direction           .       .       o
       [26] bp_resonance           .       .       o
-    Stage Bottom Right [1] — global
+    Stage Bottom Right [1] - global
       [31] hp_freq                o       o       o
       [32] lp_freq                o       o       o
       [33] stereo_width           o       o       o
@@ -310,7 +310,7 @@ with {
 
 NBP    = 4;      // taps. 4 gives one octave of spacing at the default Span
 bpDmax = 16384;  // own delay buffers: Low * 2^Span reaches further than Clean
-bpMaxMs = 50;    // ceiling, as for BBD — past this it reads as echo, not comb
+bpMaxMs = 50;    // ceiling, as for BBD - past this it reads as echo, not comb
 
 sq(v) = v * v;
 wrap01(x) = x - floor(x);

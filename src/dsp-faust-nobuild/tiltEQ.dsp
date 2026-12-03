@@ -1,7 +1,7 @@
 import("stdfaust.lib");
 
 declare author "Klaus Scheuermann";
-declare description "Stereo Tilt EQ — linear / resonant shelf / dual shelf modes";
+declare description "Stereo Tilt EQ - linear / resonant shelf / dual shelf modes";
 declare license "GPL-3.0-or-later";
 declare name "Tilt EQ";
 declare unique_id "LAti";
@@ -16,9 +16,9 @@ Nch      = 2;     // stereo
 N        = 1;     // shelf order (shelf-based modes)
 DSQmin   = 0.5;   // dual-shelf resonance bell Q at low resonance (wide, gentle)
 DSQmax   = 6.0;   // ... at full resonance (narrow, steep)
-LinOrder = 8;     // spectral-tilt order (mode 1) — enough poles for a smooth line
+LinOrder = 8;     // spectral-tilt order (mode 1) - enough poles for a smooth line
 LinF0    = 10;    // Hz, roll-off band low edge  (below audible)
-LinF1    = 18000; // Hz, band high edge — below Nyquist at 44.1 kHz keeps the
+LinF1    = 18000; // Hz, band high edge - below Nyquist at 44.1 kHz keeps the
                   // top pole stable (a pole above Nyquist makes spectral_tilt blow up)
 
 // UI
@@ -50,7 +50,7 @@ tiltMono = _ <: (linear, shelfRes, dualShelfSym) : ba.selectn(3, mode)
 with {
     ntilt = 0 - tilt;
 
-    // Mode 0 — Linear: constant-slope tilt (straight line on log-f), pivoting at freq.
+    // Mode 0 - Linear: constant-slope tilt (straight line on log-f), pivoting at freq.
     //   alpha is the slope in nepers/neper (+-0.4 => ~+-2.4 dB/oct at +-12 dB).
     //   Koff (dB) cancels spectral_tilt's A(alpha) so the curve crosses 0 dB at freq;
     //   polynomial fit for this LinF0/LinF1/order over alpha in [-0.4,0.4], err < 0.01 dB.
@@ -59,10 +59,10 @@ with {
     compGain = pow(LinF0 / freq, alpha) * ba.db2linear(0 - Koff);
     linear   = fi.spectral_tilt(LinOrder, LinF0, LinF1 - LinF0, alpha) : *(compGain);
 
-    // Mode 1 — Shelf + Resonance: shelf pair pivoting at freq, res sets Q/resonance.
+    // Mode 1 - Shelf + Resonance: shelf pair pivoting at freq, res sets Q/resonance.
     shelfRes  = fi.svf.ls(freq, res, ntilt) : fi.svf.hs(freq, res, tilt);
 
-    // Mode 2 — Dual Shelf + Spread: two shelves pushed apart around freq.
+    // Mode 2 - Dual Shelf + Spread: two shelves pushed apart around freq.
     //   The overlapping shelves leave a boost at freq of sqrt(1 + dsD^2) (N=1),
     //   dsD = spread*(a-b)/(1+spread^2), a = 10^(-tilt/20), b = 10^(tilt/20);
     //   dividing it out pivots the tilt at 0 dB.
@@ -74,11 +74,11 @@ with {
               : fi.highshelf(N, tilt, freq * spread)
               : *(dsPivot);
 
-    // Mode 2 — Dual Shelf (symmetric): a true mirror-image tilt about freq.
+    // Mode 2 - Dual Shelf (symmetric): a true mirror-image tilt about freq.
     //   Symmetry needs fH*fL = 10^(tilt/20) * freq^2; the factor is split as a sqrt
     //   onto both corners, so spread widens the transition monotonically (spread = 1
     //   => single shelf). |H| is antisymmetric in dB and pivots at 0 dB (exact for N=1).
-    dsBh         = ba.db2linear(tilt / 2);   // sqrt(10^(tilt/20)) — corner-centre offset
+    dsBh         = ba.db2linear(tilt / 2);   // sqrt(10^(tilt/20)) - corner-centre offset
     symShelf     = fi.highshelf(N, tilt, freq * dsBh * spread)
                  : fi.lowshelf(N, ntilt, freq * dsBh / spread);
 

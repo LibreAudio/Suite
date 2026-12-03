@@ -18,8 +18,8 @@ import("stdfaust.lib");
 //
 // Emulates the MN3009 BBD (256-stage bucket-brigade) chorus circuit.
 //
-// Chorus I:   single LFO at ~0.513 Hz — warm, subtle stereo widening
-// Chorus II:  two LFOs (~0.513 + 0.863 Hz) summed — richer, shimmering
+// Chorus I:   single LFO at ~0.513 Hz - warm, subtle stereo widening
+// Chorus II:  two LFOs (~0.513 + 0.863 Hz) summed - richer, shimmering
 // Chorus I+II: single fast LFO (~9.75 Hz) at about a fifth of the depth.
 // Dimension D: one modulated copy sent anti-phase to L and R (pure side,
 //   mono-safe); the dim switch steps depth. Fixed delay/rate/depth.
@@ -31,7 +31,7 @@ import("stdfaust.lib");
 // --- UI ---
 // Grouping and [n] prefixes set the generated parameter order (signal flow).
 
-/* Grey-out list — which controls actually reach the output, per mode.
+/* Grey-out list - which controls actually reach the output, per mode.
    '.' = output bit-identical across the control's range (safe to disable).
    Rows in UI order.
 

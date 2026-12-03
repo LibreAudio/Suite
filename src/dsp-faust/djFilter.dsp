@@ -14,7 +14,7 @@ declare graph "analyzer";
 
 Nch = 2;                            // djFilter is stereo
 
-// Signal chain: highpass → lowpass → volume fadeout → reverb send/return → limiter
+// Signal chain: highpass -> lowpass -> volume fadeout -> reverb send/return -> limiter
 process = si.bus(Nch) : with_highpass : with_lowpass : with_overdrive : volume_apply : with_reverb : limiter;
 
 // UI structure
@@ -61,7 +61,7 @@ fade_width = 0.05;
 
 // --- Filter position (normalized 0..1 within each active zone) ---
 
-// 0 at neutral boundary, 1 at full right/left — symmetric by sign flip
+// 0 at neutral boundary, 1 at full right/left - symmetric by sign flip
 t_highpass = max(0,  (knob - neutral) / (1 - neutral));
 t_lowpass  = max(0, (-knob - neutral) / (1 - neutral));
 
@@ -74,7 +74,7 @@ lowpass_frequency  = lowpass_frequency_hi  * pow(lowpass_frequency_low  / lowpas
 
 // --- Crossfade gains (0 = dry, 1 = fully filtered) ---
 
-// Ramps 0→1 over fade_width knob units past the neutral boundary
+// Ramps 0->1 over fade_width knob units past the neutral boundary
 fade_highpass = min(1, t_highpass / fade_width);
 fade_lowpass  = min(1, t_lowpass  / fade_width);
 
@@ -102,7 +102,7 @@ t_fadeout_lo = max(0, (-knob - (1 - 2*fadeout)) / (2*fadeout));
 volume = pow(1 - t_fadeout_hi, 2) * pow(1 - t_fadeout_lo, 2);
 volume_apply = par(i, Nch, *(volume));
 
-// Overdrive: slider sets max amount, scales 0→max as knob moves to either extreme
+// Overdrive: slider sets max amount, scales 0->max as knob moves to either extreme
 overdrive_amount = uiBottomRight(hslider("[03]Overdrive[style:knob][unit:%][symbol:overdrive][label:Drive][accentcolor:02]", 0, 0, 100, 1)) / 100;
 
 overdrive_t = overdrive_amount * max(t_highpass, t_lowpass)^0.7;
@@ -111,7 +111,7 @@ overdrive_drive = 1 + overdrive_t * 7;
 overdrive_mono = _ <: *(1 - overdrive_t), (*(overdrive_drive) : ma.tanh : /(overdrive_drive) : *(overdrive_t)) :> _;
 with_overdrive = par(i, Nch, overdrive_mono);
 
-// Reverb send: adjustable maximum, scales 0→max as knob moves to either extreme
+// Reverb send: adjustable maximum, scales 0->max as knob moves to either extreme
 reverb_send_max = uiBottomRight(hslider("[04]Reverb Send[style:knob][unit:%][symbol:reverb_send][label:Reverb][accentcolor:03]", 0, 0, 100, 1)) / 100;
 reverb_send = reverb_send_max * max(t_highpass, t_lowpass)^0.7;
 
