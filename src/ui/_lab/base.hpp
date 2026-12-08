@@ -335,25 +335,23 @@ protected:
     // mimic nanovg roundedRect() but make it better suited for border lines
     void borderRoundedRect(float x, float y, float w, float h, const float border, const float r)
     {
-        const float arcRadius = r - border;
-        const float borderh = border * 0.5f;
-        x += borderh;
-        y += borderh;
-        w -= borderh;
-        h -= borderh;
+        x += border;
+        y += border;
+        w -= border * 0.6666666f;
+        h -= border * 0.6666666f;
 
         DISTRHO_SAFE_ASSERT_RETURN(r < w * 0.5f,);
         DISTRHO_SAFE_ASSERT_RETURN(r < h * 0.5f,);
         DISTRHO_SAFE_ASSERT_RETURN(r > border,);
 
         BaseWidget::moveTo(x + r, y);
-        BaseWidget::arcTo(x, y, x, y + h - r, arcRadius);
+        BaseWidget::arcTo(x, y, x, y + h - r, r);
         BaseWidget::lineTo(x, y + h - r);
-        BaseWidget::arcTo(x, y + h, x + r, y + h, arcRadius);
+        BaseWidget::arcTo(x, y + h, x + r, y + h, r);
         BaseWidget::lineTo(x + w - r, y + h);
-        BaseWidget::arcTo(x + w, y + h, x + w, y + h - r, arcRadius);
+        BaseWidget::arcTo(x + w, y + h, x + w, y + h - r, r);
         BaseWidget::lineTo(x + w, y + r);
-        BaseWidget::arcTo(x + w, y, x + w - r, y, arcRadius);
+        BaseWidget::arcTo(x + w, y, x + w - r, y, r);
         BaseWidget::closePath();
     }
 
@@ -491,6 +489,9 @@ public:
     {
         updateReferenceSize<R>();
     }
+
+    explicit LabReferenceWidget(LabWidget* const parent, NanoSubWidget::FramebufferCallback* fbCb)
+        : BaseWidget(parent, fbCb) {}
 
     [[nodiscard]] float getBorderRadius() const noexcept
     {
