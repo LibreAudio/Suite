@@ -230,7 +230,7 @@ class CompressorCentralAreaWidget final : public CentralAreaWidget<EasyPageWidge
     static constexpr const LibreAudioParameter& kParamThreshold = kFaustParameters[kFaustParameterThreshold];
 
     const std::array<std::shared_ptr<LabWidget>, 1> _{
-        addGraphWidget<GridWidget>(kParamThreshold.min,
+        addGraphWidget<GridWidget>(kParamThreshold.min - 3.f,
                                    kParamThreshold.min,
                                    kParamThreshold.max,
                                    12.f,
@@ -253,10 +253,12 @@ public:
             const std::shared_ptr<CompressorExpertPageWidget> page = getExpertWidget();
             const GlassWidget* const glass = page->findFirstWidgetOfClass<GlassWidget>();
 
-            return Rectangle<uint>(glass->getAbsoluteX() - page->getAbsoluteX(),
-                                   0,
-                                   glass->getWidth(),
-                                   page->getFirstWidgetHeight());
+            const LabMetrics<GlassReference> m { glass };
+
+            return Rectangle<uint>(glass->getAbsoluteX() - page->getAbsoluteX() + m.border + m.margin,
+                                   glass->getAbsoluteY() - page->getAbsoluteY() + m.border + m.margin,
+                                   glass->getWidth() - (m.border + m.margin) * 2,
+                                   glass->getHeight() - (m.border + m.margin) * 2);
         }
 
         const LabMetrics<R> m { this };
@@ -271,6 +273,12 @@ public:
 private:
     void onNanoDisplay() final
     {
+    }
+
+    void onPositionChanged(const PositionChangedEvent& ev) final
+    {
+        BaseWidget::onPositionChanged(ev);
+        updateSize(true);
     }
 };
 
