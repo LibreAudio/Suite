@@ -44,6 +44,15 @@
     float latency() const; \
 {% endfor %}
 
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-variable"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wint-in-bool-context"
+#pragma GCC diagnostic ignored "-Wunused-variable"
+#endif
+
 {{ classcode
     | replace('#include <math.h>\n', '')
     | replace('\n\t\n', '\n\n')
@@ -60,6 +69,12 @@
     | replace(' instanceClear', ' reset')
     | replace(' void compute', ' void run')
 }}
+
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 {% endblock %}
 
