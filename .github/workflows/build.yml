@@ -51,11 +51,14 @@ jobs:
     strategy:
       matrix:
         target: [win32, win64]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
+      - name: Fix Github's mess yet again
+        run: |
+          sudo chown $(whoami) ${HOME}
       - uses: distrho/dpf-cmake-action@v1
         with:
           target: ${{ matrix.target }}
@@ -63,8 +66,12 @@ jobs:
           faust: true
 
   pluginval:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
     steps:
+      - name: Install git
+        run: |
+          apt-get update -qq && apt-get install -yqq --no-install-recommends ca-certificates curl git openssl wget
       - uses: actions/checkout@v6
         with:
           submodules: recursive
