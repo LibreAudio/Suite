@@ -143,11 +143,28 @@ MAXGDELD  = int(90 * MAXSIZE * MAXSR / 1000.0) + 2;
 MAXGAPD   = int((50 * MAXSIZE + MAXMODMS + 4) * MAXSR / 1000.0) + 2;
 MAXSHPD   = int(500 * MAXSR / 1000.0) + 2;
 MAXDIMD   = int(0.010 * MAXSR) + 2;
+MAXMODD   = int(2 * MAXMODMS * MAXSR / 1000.0) + 8;
 
 // 3*ln(10): converts a T60 in seconds into a per-pass loop gain.
 LN1000 = 6.9077553;
 
 ms2samp(t) = t * ma.SR / 1000.0;
+
+// Size-dependent delays. A gliding delay time would pitch-shift the signal
+// (Doppler), so the delay jumps between integer lengths and crossfades the
+// two reads over XFADE samples instead. int() makes a settling smoother
+// produce discrete steps rather than an endless stream of new targets.
+XFADE = int(0.3 * ma.SR);
+sdel(n, d) = de.sdelay(n, XFADE, int(d));
+
+// fi.allpass_fcomb with the crossfading delay.
+allpass_scomb(n, d, g) = (+ <: sdel(n, d - 1), *(g)) ~ *(-g) : mem, _ : +;
+
+// Modulated variant: the crossfading delay carries the length minus a fixed
+// offset, a short fractional delay carries the offset plus the modulation.
+MODOFF = ms2samp(MAXMODMS) + 2;
+allpass_smcomb(n, d, m, g) = (+ <: (sdel(n, d - MODOFF) : de.fdelay5(MAXMODD, MODOFF + m - 1)), *(g))
+                           ~ *(-g) : mem, _ : +;
 
 // Smooths the offset from a default value, so the smoother starts at rest
 // instead of ramping up from 0 (which would collapse Size or mute a lowpass).
@@ -190,14 +207,14 @@ with {
     // endpoints, replacing their individual sliders. The macro is smoothed
     // once, so all six glide together and keep their relationship.
     macro_size = anagram1_group(hslider("[1]size[unit:%] [style:knob] [symbol:macro_size] ",
-                                50, 0, 100, 1)) /100 : smoo(0.5);
+                                30, 0, 100, 1)) /100 : smoo(0.5);
 
     // --- macro: Tone ---
     // Dark to bright. Both damping cutoffs sweep together on a log scale,
     // while the bass multiplier falls, so the low end tightens as the top
     // opens. Replaces the Damping, HF Damping and Bass Multiply sliders.
     macro_tone = anagram1_group(hslider("[2]tone[unit:%] [style:knob] [symbol:macro_tone] ",
-                                50, 0, 100, 1)) /100 : smoo(0.5);
+                                30, 0, 100, 1)) /100 : smoo(0.5);
 
     macro_modulation = anagram1_group(hslider("[4]modulation [unit:%] [style:knob] [symbol:macro_modulation]",
                                 0, 0, 100,1)) /100 : smoo(0.5);
@@ -206,7 +223,7 @@ with {
                                 50, 0, 100,1)) /100 : smoo(0.5);
 
     // --- early reflection controls ---
-    predelay = lerp(5,30,macro_size) : si.smoo;
+    predelay = lerp(5,30,macro_size);
 
     // Scales every tap time and ER diffuser delay (distance cue).
     size = lerpLog(0.5, MAXSIZE, macro_size);              // 0.5 .. 2.0
@@ -238,7 +255,7 @@ with {
     modrate = lerp(0 , 1, macro_modulation);
 
 
-    moddepth = lerp(0,30,macro_modulation) / 100 * MAXMODMS : smoo(0.35 * MAXMODMS);
+    moddepth = lerp(0,10,macro_modulation) / 100 * MAXMODMS : smoo(0.35 * MAXMODMS);
 
     // Coefficient of the input diffuser and of the four in-loop allpasses.
     density = macro_diffusion : smoo(0.75) : *(GMAX);
@@ -300,7 +317,7 @@ with {
     // Dry attenuates wet.
     drywet = anagram1_group(hslider("[6] Dry-Wet [unit:%] [style:knob] [symbol:drywet][label:Dry-Wet][accentcolor:01][easy]
         [tooltip: At centre both dry and wet pass at full level. Toward Dry reduces wet; toward Wet reduces dry.]",
-        0, -100, 100, 1)) / 100 : si.smoo;
+        -50, -100, 100, 1)) / 100 : si.smoo;
     // Overshoot slightly and clamp so the ends mute fully.
     balance = max(-1, min(1, drywet * 1.0001));
     drygain = 1 - max(0, balance);
@@ -347,7 +364,7 @@ with {
     // De-esser, then the cuts. Feeds the reverb and the ducker's key.
     incutd = hfLimit : par(i, 2, incut);
 
-    predelayed = par(i, 2, de.fdelay(MAXPDD, ms2samp(predelay))) : dimension;
+    predelayed = par(i, 2, sdel(MAXPDD, ms2samp(predelay))) : dimension;
 
     // Adds a modulated copy of the mono sum, + on L and - on R: pure side
     // content on top of the untouched input. Placed before the taps and the
@@ -423,13 +440,13 @@ with {
     with {
         tapblock(t, g, i0, fc) =
             sum(k, 4, tap(i0 + k)) : fi.lowpass(1, fc);
-        tap(i) = de.fdelay(MAXTAPD, ms2samp(t(i) * size), x) * g(i);
+        tap(i) = sdel(MAXTAPD, ms2samp(t(i) * size), x) * g(i);
     };
 
     // Series allpass chain: smears each tap into a cloud, magnitude-flat.
     diffuse(d) = seq(i, NAP, ap(d(i)))
     with {
-        ap(msec) = fi.allpass_fcomb(MAXAPD, ms2samp(msec * size), -diffusion);
+        ap(msec) = allpass_scomb(MAXAPD, ms2samp(msec * size), -diffusion);
     };
 
     //---- the tank ----
@@ -437,8 +454,8 @@ with {
     with {
         // Four injection points around the loop, each with its own Shape
         // arrival time and stereo angle.
-        ginj(k) = (de.fdelay(MAXSHPD, gti, l) * gcos(k)
-                 + de.fdelay(MAXSHPD, gti, r) * gsin(k)) * GIONORM
+        ginj(k) = (sdel(MAXSHPD, gti, l) * gcos(k)
+                 + sdel(MAXSHPD, gti, r) * gsin(k)) * GIONORM
         with {
             gti = ms2samp(tspread * exp(tshape * log(gtu(k))));
         };
@@ -457,8 +474,8 @@ with {
         project = _, !, !, !, !;
         keep    = !, si.bus(4);
 
-        gdel(msec)        = de.fdelay5(MAXGDELD, ms2samp(msec * tsize));
-        gap(msec, m, g)   = fi.allpass_fcomb5(MAXGAPD, ms2samp(msec * tsize) + m, -g);
+        gdel(msec)        = sdel(MAXGDELD, ms2samp(msec * tsize));
+        gap(msec, m, g)   = allpass_smcomb(MAXGAPD, ms2samp(msec * tsize), m, -g);
 
         // Modulation on the first allpass of each half, at unrelated rates.
         mod1 = ms2samp(moddepth * os.osci(0.93 * modrate));
@@ -478,7 +495,7 @@ with {
 
         taps(a1, a2, b1, b2) = tl, tr
         with {
-            tp(sig, msec) = de.fdelay(MAXGDELD, ms2samp(msec * tsize), sig);
+            tp(sig, msec) = sdel(MAXGDELD, ms2samp(msec * tsize), sig);
             tl = ( tp(b1,  8.9) + tp(b1, 31.7) - tp(b2, 12.3) + tp(b2, 41.1)
                  + tp(a1, 22.6) - tp(a2, 17.9) + tp(a1, 61.3) ) * GTAPNORM;
             tr = ( tp(a1, 11.3) + tp(a1, 37.9) - tp(a2,  9.7) + tp(a2, 48.7)
