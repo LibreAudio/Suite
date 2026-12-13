@@ -253,12 +253,11 @@ public:
             const std::shared_ptr<CompressorExpertPageWidget> page = getExpertWidget();
             const GlassWidget* const glass = page->findFirstWidgetOfClass<GlassWidget>();
 
-            const LabMetrics<GlassReference> m { glass };
+            const Rectangle<uint> rect = glass->getArea();
 
-            return Rectangle<uint>(glass->getAbsoluteX() - page->getAbsoluteX() + m.border + m.margin,
-                                   glass->getAbsoluteY() - page->getAbsoluteY() + m.border + m.margin,
-                                   glass->getWidth() - (m.border + m.margin) * 2,
-                                   glass->getHeight() - (m.border + m.margin) * 2);
+            return Rectangle<uint>(glass->getAbsoluteX() - page->getAbsoluteX() + rect.getX(),
+                                   glass->getAbsoluteY() - page->getAbsoluteY() + rect.getY(),
+                                   rect.getSize());
         }
 
         const LabMetrics<R> m { this };

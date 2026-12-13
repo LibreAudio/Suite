@@ -7,6 +7,7 @@
 #include "../base.hpp"
 #include "../reference.hpp"
 #include "../_lab/container.hpp"
+// #include "../widgets/glass.hpp"
 
 #include "LibreAudioParameters.hpp"
 
@@ -37,6 +38,94 @@ struct SizeHintWidgetPair {
     static constexpr const SizeHint kSizeHint = sizeHint;
     using Widget = W;
 };
+
+// --------------------------------------------------------------------------------------------------------------------
+// utility class to allow 1 glass widget with fixed aspect ratio
+
+#if 0
+template<class R, Orientation orientation>
+class GlassCompatibleContainerWidget : public LabReferenceContainerWidget<R, orientation>
+{
+public:
+    using BaseWidget = LabReferenceContainerWidget<R, orientation>;
+    using BaseWidget::BaseWidget;
+
+    template<class W,
+             SizeHint sizeHint = Fixed,
+             typename... Args,
+             typename = std::enable_if_t<std::is_base_of_v<LabWidget, W>>>
+    std::shared_ptr<W> addWidget(Args... args)
+    {
+        const std::shared_ptr<W> widget = BaseWidget::template addWidget<W, sizeHint>(args...);
+
+        if constexpr (std::is_base_of_v<GlassWidget, W>)
+            fGlassWidget = widget;
+
+        return widget;
+    }
+
+protected:
+    using Layout = typename BaseWidget::Layout;
+
+    void updateSize(const bool updateChildren) override
+    {
+        GlassWidget* const glass = fGlassWidget.get();
+
+        if (updateChildren && glass != nullptr)
+        {
+            const LabMetrics<R> m { this };
+
+            // update base sizes first, without the glass widget
+            glass->setSize(0, 0);
+            BaseWidget::updateSize(updateChildren);
+            glass->setSize(0, 0);
+
+            // handle best possible size for glass widget
+            uint numFixedSizeWidgets = 0;
+            uint usedSize = 0;
+
+            for (const SubWidgetWithSizeHint& swsh : Layout::widgets)
+            {
+                if (swsh.sizeHint == Expanding)
+                    continue;
+
+                if constexpr (orientation == Horizontal)
+                    usedSize += swsh.widget->getWidth();
+                else
+                    usedSize += swsh.widget->getHeight();
+
+                ++numFixedSizeWidgets;
+            }
+
+            const uint margin = (m.border + m.margin) * 2;
+
+            uint usableSize, usableSizeAlt;
+            if constexpr (orientation == Horizontal)
+            {
+                usableSize = BaseWidget::getWidth() - margin;
+                usableSizeAlt = BaseWidget::getHeight() - margin;
+            }
+            else
+            {
+                usableSize = BaseWidget::getHeight() - margin;
+                usableSizeAlt = BaseWidget::getWidth() - margin;
+            }
+
+            usableSize -= m.padding * numFixedSizeWidgets;
+            usableSize -= usedSize;
+
+            usableSize = std::min(usableSize, usableSizeAlt);
+
+            glass->setSize(usableSize, usableSize);
+        }
+
+        BaseWidget::updateSize(updateChildren);
+    }
+
+private:
+    std::shared_ptr<GlassWidget> fGlassWidget;
+};
+#endif
 
 // --------------------------------------------------------------------------------------------------------------------
 // extend the reference container to provide `addParameterWidgetPair`

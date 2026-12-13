@@ -60,6 +60,9 @@ public:
           fMax(max),
           fStep(step)
     {
+        DISTRHO_SAFE_ASSERT(fStart >= fMin);
+        DISTRHO_SAFE_ASSERT(fMax > fStart);
+        DISTRHO_SAFE_ASSERT(d_isNotZero(fStep));
         setUnit(unit);
     }
 
@@ -70,6 +73,9 @@ public:
           fMax(kFaustParameters[index].max),
           fStep(step)
     {
+        DISTRHO_SAFE_ASSERT(fStart >= fMin);
+        DISTRHO_SAFE_ASSERT(fMax > fStart);
+        DISTRHO_SAFE_ASSERT(d_isNotZero(fStep));
         setId(kParametersMainStart + index);
         setName(kFaustParameters[index].name);
         setUnit(kFaustParameters[index].unit);
@@ -82,8 +88,8 @@ public:
     // , const float step = 0.f
     void setRange(const float min, const float start, const float max) override
     {
-        DISTRHO_SAFE_ASSERT_RETURN(min <= start,);
-        DISTRHO_SAFE_ASSERT_RETURN(start < max,);
+        DISTRHO_SAFE_ASSERT_RETURN(start >= min,);
+        DISTRHO_SAFE_ASSERT_RETURN(max > start,);
 
         fMin = min;
         fStart = start;

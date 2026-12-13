@@ -4,4 +4,4 @@
 
 #pragma once
 
-#define DISTRHO_UI_DEFAULT_HEIGHT 584
+#define DISTRHO_UI_DEFAULT_HEIGHT 730
