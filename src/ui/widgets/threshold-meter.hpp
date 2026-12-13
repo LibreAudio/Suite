@@ -56,8 +56,6 @@ protected:
         && kParameterMeterL.symbol[0] == 'g'
         && kParameterMeterL.symbol[1] == 'r';
     static constexpr const float kTickStep = (kParameterMeterL.max - kParameterMeterL.min) > 24.f ? 12.f : 3.f;
-    static constexpr const float kTickStart = kParameterMeterL.min + kTickStep;
-    static constexpr const float kTickEnd = kParameterMeterL.max - kTickStep;
     static constexpr const float kNullValue = kIsGR ? 0.f : kParameterMeterL.min;
 
     static_assert(kParameterMeterL.max == kParameterMeterR.max, "meter L vs R max mismatch");
@@ -127,6 +125,8 @@ private:
         const float tw1 = m.track.width - 1.5f * this->fScaleFactor;
         const float tw2 = mw - m.meter.border * 2;
         const float th = mh - m.meter.border * 2;
+
+        char label[16];
 
         // ------------------------------------------------------------------------------------------------------------
         // draw background
@@ -222,22 +222,6 @@ private:
         }
 
         // ------------------------------------------------------------------------------------------------------------
-        // draw ticks
-
-        BaseWidget::strokeColor(R::Tick::color);
-        BaseWidget::strokeWidth(m.tick.height);
-
-        for (float tick = kTickStart; tick <= kTickEnd; tick += kTickStep)
-        {
-            const float lh = meterLevelToHeight(tick, th);
-
-            BaseWidget::beginPath();
-            BaseWidget::moveTo(tx, ty + lh);
-            BaseWidget::lineTo(tx + tw2, ty + lh);
-            BaseWidget::stroke();
-        }
-
-        // ------------------------------------------------------------------------------------------------------------
         // slider
 
         if constexpr (std::is_base_of_v<KnobEventHandler, BaseWidget>)
@@ -273,6 +257,55 @@ private:
         }
 
         // ------------------------------------------------------------------------------------------------------------
+        // draw ticks
+
+        if constexpr (kHasLabels)
+        {
+            BaseWidget::fillColor(R::color);
+            BaseWidget::fontFace("mono");
+            BaseWidget::fontSize(m.fontSize);
+            BaseWidget::textLetterSpacing(m.letterSpacing);
+        }
+
+        BaseWidget::strokeColor(R::Tick::color);
+        BaseWidget::strokeWidth(m.tick.height);
+
+        [[maybe_unused]] bool isFirst = true;
+        for (float tick = kParameterMeterL.min; tick <= kParameterMeterL.max; tick += kTickStep)
+        {
+            const float ly = ty + meterLevelToHeight(tick, th);
+
+            BaseWidget::beginPath();
+
+            if constexpr (kHasLabels)
+            {
+                if (isFirst)
+                    std::snprintf(label,
+                                sizeof(label),
+                                "%c%d",
+                                tick > 0.f ? '+' : '-',
+                                std::abs(d_roundToInt(tick)));
+                else if (d_isZero(tick))
+                    std::strncpy(label, "0", sizeof(label));
+                else
+                    std::snprintf(label, sizeof(label), "%c%d", tick > 0.f ? '+' : '-', std::abs(d_roundToInt(tick)));
+                label[sizeof(label) - 1] = '\0';
+                isFirst = false;
+
+                BaseWidget::textAlign(BaseWidget::ALIGN_MIDDLE | BaseWidget::ALIGN_RIGHT);
+                BaseWidget::text(mx - m.fontSize * 0.5f, ly, label);
+                BaseWidget::fill();
+            }
+
+            if (d_isEqual(tick, kParameterMeterL.min) || d_isEqual(tick, kParameterMeterL.max))
+                continue;
+
+            BaseWidget::moveTo(tx, ly);
+            BaseWidget::lineTo(tx + tw2, ly);
+            BaseWidget::stroke();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------
         // labels
 
         if constexpr (kHasLabels)
@@ -281,10 +314,8 @@ private:
             const char* label2 = "R";
 
             BaseWidget::beginPath();
-            BaseWidget::fillColor(R::color);
-            BaseWidget::fontSize(m.fontSize);
-            BaseWidget::textLetterSpacing(m.letterSpacing);
 
+            BaseWidget::fontFace("regular");
             BaseWidget::textAlign(BaseWidget::ALIGN_TOP | BaseWidget::ALIGN_CENTER);
             BaseWidget::text(m.width * 0.5f, m.border + m.margin, kTitle);
             BaseWidget::fill();
