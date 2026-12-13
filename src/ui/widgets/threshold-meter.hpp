@@ -14,16 +14,27 @@ namespace LibreAudio {
 
 // --------------------------------------------------------------------------------------------------------------------
 
+template<class R>
+struct ThresholdMeterMetrics : LabMetrics<R> {
+    using LabMetrics<R>::LabMetrics;
+
+    const LabMetricsBorder<R, typename R::Meter> meter { *this };
+    const LabMetricsWidth<R, typename R::Slider> slider { *this };
+    const LabMetricsHeight<R, typename R::Tick> tick { *this };
+    const LabMetricsWidth<R, typename R::Track> track { *this };
+};
+
+// --------------------------------------------------------------------------------------------------------------------
+
 template<class R,
          class BaseWidget,
          FaustParameterIndex kLeftMeterIndex,
-         FaustParameterIndex kRightMeterIndex>
+         FaustParameterIndex kRightMeterIndex,
+         const char kTitle[] = {},
+         FaustParameterIndex kMidSideIndex = kFaustParameterCount>
 class ThresholdMeterBaseWidget : public BaseWidget,
                                  private std::conditional_t<std::is_base_of_v<IdleCallback, BaseWidget>, Unused, IdleCallback>
 {
-    static constexpr const float kTicks[] = { -6, -12, -24, -36, -48 };
-    static constexpr const uint kWidth = (R::border + R::margin + R::Track::width) * 2 + R::padding + R::Slider::width;
-
 public:
     explicit ThresholdMeterBaseWidget(LabWidget* const parent)
         : BaseWidget(parent)
@@ -38,6 +49,16 @@ public:
 protected:
     static constexpr const LibreAudioParameter& kParameterMeterL = kFaustParameters[kLeftMeterIndex];
     static constexpr const LibreAudioParameter& kParameterMeterR = kFaustParameters[kRightMeterIndex];
+
+    static constexpr const bool kHasLabels = d_isNotZero(R::fontSize);
+    static constexpr const bool kIsGR = kParameterMeterL.min < 0.f
+        && kParameterMeterL.max >= 0.f
+        && kParameterMeterL.symbol[0] == 'g'
+        && kParameterMeterL.symbol[1] == 'r';
+    static constexpr const float kTickStep = (kParameterMeterL.max - kParameterMeterL.min) > 24.f ? 12.f : 3.f;
+    static constexpr const float kTickStart = kParameterMeterL.min + kTickStep;
+    static constexpr const float kTickEnd = kParameterMeterL.max - kTickStep;
+    static constexpr const float kNullValue = kIsGR ? 0.f : kParameterMeterL.min;
 
     static_assert(kParameterMeterL.max == kParameterMeterR.max, "meter L vs R max mismatch");
     static_assert(kParameterMeterL.min == kParameterMeterR.min, "meter L vs R min mismatch");
@@ -60,6 +81,16 @@ protected:
             BaseWidget::repaint();
         }
 
+        if constexpr (kMidSideIndex != kFaustParameterCount)
+        {
+            if (const bool midSide = d_isNotZero(this->fInterface->getParameterValue(kParametersMainStart + kMidSideIndex));
+                fMidSideActive != midSide)
+            {
+                fMidSideActive = midSide;
+                BaseWidget::repaint();
+            }
+        }
+
         if constexpr (std::is_base_of_v<IdleCallback, BaseWidget>)
             BaseWidget::idleCallback();
     }
@@ -73,6 +104,7 @@ protected:
 private:
     float fMeterValueL = kParameterMeterL.min;
     float fMeterValueR = kParameterMeterR.min;
+    std::conditional_t<kMidSideIndex != kFaustParameterCount, bool, Unused> fMidSideActive = {};
 
     [[nodiscard]] float meterLevelToHeight(const float db, const float height) noexcept
     {
@@ -83,26 +115,18 @@ private:
 
     void onNanoDisplay() final
     {
-        const float border = R::border * this->fScaleFactor;
-        const float margin = R::margin * this->fScaleFactor;
-        const float padding = R::padding * this->fScaleFactor;
-        const float w = BaseWidget::getWidth();
-        const float h = BaseWidget::getHeight();
+        const ThresholdMeterMetrics<R> m { this };
 
-        const float sx = border + margin + (w - kWidth * this->fScaleFactor) * 0.5f;
-        const float sw = R::Slider::width * this->fScaleFactor;
+        const float mw = (m.border + m.margin + m.track.width) * 2;
+        const float mh = m.height - (m.border + m.margin) * 2 - (kHasLabels ? m.fontSize * 3 : 0);
+        const float mx = kHasLabels ? (m.width - mw) * 0.5f : m.width - mw - m.border - m.margin;
+        const float my = (m.height - mh) * 0.5f;
 
-        const float mborder = R::Meter::border * this->fScaleFactor;
-        const float mx = sx + sw + padding;
-        const float my = border + margin;
-        const float mw = w - sx * 2 - sw - padding;
-        const float mh = h - (border + margin) * 2;
-
-        const float tx = mx + mborder;
-        const float ty = my + mborder;
-        const float tw2 = mw - mborder * 2;
-        const float tw1 = R::Track::width * this->fScaleFactor - 1.5f * this->fScaleFactor;
-        const float th = mh - mborder * 2;
+        const float tx = mx + m.meter.border;
+        const float ty = my + m.meter.border;
+        const float tw1 = m.track.width - 1.5f * this->fScaleFactor;
+        const float tw2 = mw - m.meter.border * 2;
+        const float th = mh - m.meter.border * 2;
 
         // ------------------------------------------------------------------------------------------------------------
         // draw background
@@ -116,7 +140,7 @@ private:
         BaseWidget::beginPath();
 
         if constexpr (R::Meter::borderRadius != 0)
-            BaseWidget::roundedRect(mx, my, mw, mh, R::Meter::borderRadius * this->fScaleFactor);
+            BaseWidget::roundedRect(mx, my, mw, mh, m.meter.borderRadius);
         else
             BaseWidget::rect(mx, my, mw, mh);
 
@@ -127,65 +151,83 @@ private:
         BaseWidget::beginPath();
 
         if constexpr (R::Meter::borderRadius != 0)
-            BaseWidget::roundedRect(tx, ty, tw2, th, R::Meter::borderRadius * this->fScaleFactor);
+            BaseWidget::roundedRect(tx, ty, tw2, th, m.meter.borderRadius);
         else
             BaseWidget::rect(tx, ty, tw2, th);
 
-        if (d_isNotEqual(fMeterValueL, kParameterMeterL.min))
+        if (d_isNotEqual(fMeterValueL, kNullValue))
         {
-            const float vy = meterLevelToHeight(fMeterValueL, th);
-            const float vh = th - vy;
-            const float ly = ty + vy;
+            float ly, vh;
 
-            BaseWidget::fillPaint(BaseWidget::linearGradient(0, ly, 0, ly + vh, R::Track::colorGradientStart, R::Track::colorGradientStop));
+            if constexpr (kIsGR)
+            {
+                const float cy = meterLevelToHeight(0, th);
+
+                if (fMeterValueL > 0.f)
+                {
+                    vh = d_roundToIntPositive(cy * fMeterValueL / kParameterMeterL.max);
+                    ly = ty + cy - vh;
+                }
+                else
+                {
+                    vh = d_roundToIntPositive((th - cy) * (fMeterValueL / kParameterMeterL.min));
+                    ly = ty + cy;
+                }
+            }
+            else
+            {
+                const float vy = meterLevelToHeight(fMeterValueL, th);
+                vh = th - vy;
+                ly = ty + vy;
+            }
 
             BaseWidget::save();
             BaseWidget::scissor(tx, ly, tw1, vh);
+            BaseWidget::fillPaint(BaseWidget::linearGradient(0, ly, 0, ly + vh, R::Track::colorGradientStart, R::Track::colorGradientStop));
             BaseWidget::fill();
             BaseWidget::restore();
         }
 
-        if (d_isNotEqual(fMeterValueR, kParameterMeterR.min))
+        if (d_isNotEqual(fMeterValueR, kNullValue))
         {
-            const float vy = meterLevelToHeight(fMeterValueR, th);
-            const float vh = th - vy;
-            const float ly = ty + vy;
+            float ly, vh;
 
-            BaseWidget::fillPaint(BaseWidget::linearGradient(0, ly, 0, ly + vh, R::Track::colorGradientStart, R::Track::colorGradientStop));
+            if constexpr (kIsGR)
+            {
+                const float cy = meterLevelToHeight(0, th);
+
+                if (fMeterValueR > 0.f)
+                {
+                    vh = d_roundToIntPositive(cy * fMeterValueR / kParameterMeterR.max);
+                    ly = ty + cy - vh;
+                }
+                else
+                {
+                    vh = d_roundToIntPositive((th - cy) * (fMeterValueR / kParameterMeterR.min));
+                    ly = ty + cy;
+                }
+            }
+            else
+            {
+                const float vy = meterLevelToHeight(fMeterValueR, th);
+                vh = th - vy;
+                ly = ty + vy;
+            }
 
             BaseWidget::save();
-            BaseWidget::scissor(w - sx + margin - mborder - tw1, ly, tw1, vh);
+            BaseWidget::scissor(tx + tw2 - tw1, ly, tw1, vh);
+            BaseWidget::fillPaint(BaseWidget::linearGradient(0, ly, 0, ly + vh, R::Track::colorGradientStart, R::Track::colorGradientStop));
             BaseWidget::fill();
             BaseWidget::restore();
-        }
-
-        BaseWidget::beginPath();
-
-        if constexpr (R::Meter::borderRadius != 0)
-            BaseWidget::roundedRect(mx, my, mw, mh, R::Meter::borderRadius * BaseWidget::fScaleFactor);
-        else
-            BaseWidget::rect(mx, my, mw, mh);
-
-        // inset shading
-        // FIXME define sizes elsewhere
-        BaseWidget::fillPaint(BaseWidget::linearGradient(0, my, 0, my + 4 * BaseWidget::fScaleFactor, R::Meter::insetShadingColor, Reference::Colors::transparent));
-        BaseWidget::fill();
-
-        // border
-        if constexpr (R::Meter::border != 0)
-        {
-            BaseWidget::strokeColor(R::backgroundColor);
-            BaseWidget::strokeWidth(mborder * 0.5f);
-            BaseWidget::stroke();
         }
 
         // ------------------------------------------------------------------------------------------------------------
         // draw ticks
 
         BaseWidget::strokeColor(R::Tick::color);
-        BaseWidget::strokeWidth(R::Tick::height * this->fScaleFactor);
+        BaseWidget::strokeWidth(m.tick.height);
 
-        for (float tick : kTicks)
+        for (float tick = kTickStart; tick <= kTickEnd; tick += kTickStep)
         {
             const float lh = meterLevelToHeight(tick, th);
 
@@ -200,26 +242,90 @@ private:
 
         if constexpr (std::is_base_of_v<KnobEventHandler, BaseWidget>)
         {
-            const float sy = border + margin + meterLevelToHeight(BaseWidget::getValue(), th);
+            const float slx = kHasLabels ? mx + mw + m.padding : mx - m.slider.width - m.padding;
+            const float sly = ty + meterLevelToHeight(BaseWidget::getValue(), th);
 
+            // triangle
             BaseWidget::beginPath();
-            BaseWidget::moveTo(sx, sy - (sw - padding) * 0.5f);
-            BaseWidget::lineTo(sx + sw - padding, sy);
-            BaseWidget::lineTo(sx, sy + (sw - padding) * 0.5f);
+            if constexpr (kHasLabels)
+            {
+                BaseWidget::moveTo(slx, sly);
+                BaseWidget::lineTo(slx + m.slider.width, sly - m.slider.width * 0.5f);
+                BaseWidget::lineTo(slx + m.slider.width, sly + m.slider.width * 0.5f);
+            }
+            else
+            {
+                BaseWidget::moveTo(slx, sly - (m.slider.width - m.padding) * 0.5f);
+                BaseWidget::lineTo(slx + m.slider.width - m.padding, sly);
+                BaseWidget::lineTo(slx, sly + (m.slider.width - m.padding) * 0.5f);
+            }
             BaseWidget::closePath();
             BaseWidget::fillColor(R::Slider::color);
             BaseWidget::fill();
 
+            // line
             BaseWidget::beginPath();
-            BaseWidget::moveTo(sx + sw + padding, sy);
-            BaseWidget::lineTo(w - sx, sy);
+            BaseWidget::moveTo(mx, sly);
+            BaseWidget::lineTo(mx + mw, sly);
             BaseWidget::strokeColor(R::Slider::color);
             BaseWidget::strokeWidth(1 * this->fScaleFactor);
             BaseWidget::stroke();
         }
 
         // ------------------------------------------------------------------------------------------------------------
+        // labels
+
+        if constexpr (kHasLabels)
+        {
+            const char* label1 = "L";
+            const char* label2 = "R";
+
+            BaseWidget::beginPath();
+            BaseWidget::fillColor(R::color);
+            BaseWidget::fontSize(m.fontSize);
+            BaseWidget::textLetterSpacing(m.letterSpacing);
+
+            BaseWidget::textAlign(BaseWidget::ALIGN_TOP | BaseWidget::ALIGN_CENTER);
+            BaseWidget::text(m.width * 0.5f, m.border + m.margin, kTitle);
+            BaseWidget::fill();
+
+            BaseWidget::textAlign(BaseWidget::ALIGN_BOTTOM | BaseWidget::ALIGN_CENTER);
+            if constexpr (kMidSideIndex != kFaustParameterCount)
+            {
+                if (fMidSideActive)
+                {
+                    label1 = "M";
+                    label2 = "S";
+                }
+            }
+            BaseWidget::text(m.width * 0.5f - mw * 0.25f, m.height - m.border - m.margin, label1);
+            BaseWidget::fill();
+            BaseWidget::text(m.width * 0.5f + mw * 0.25f, m.height - m.border - m.margin, label2);
+            BaseWidget::fill();
+        }
+
+        // ------------------------------------------------------------------------------------------------------------
         // draw border
+
+        BaseWidget::beginPath();
+
+        if constexpr (R::Meter::borderRadius != 0)
+            BaseWidget::roundedRect(mx, my, mw, mh, m.meter.borderRadius);
+        else
+            BaseWidget::rect(mx, my, mw, mh);
+
+        // inset shading
+        // FIXME define sizes elsewhere
+        BaseWidget::fillPaint(BaseWidget::linearGradient(0, my, 0, my + 4 * BaseWidget::fScaleFactor, R::Meter::insetShadingColor, Reference::Colors::transparent));
+        BaseWidget::fill();
+
+        // border
+        if constexpr (R::Meter::border != 0)
+        {
+            BaseWidget::strokeColor(R::backgroundColor);
+            BaseWidget::strokeWidth(m.meter.border * 0.5f);
+            BaseWidget::stroke();
+        }
 
         BaseWidget::template drawReferenceBorder<R>();
     }
@@ -229,10 +335,12 @@ private:
 
 template<FaustParameterIndex kLeftMeterIndex,
          FaustParameterIndex kRightMeterIndex,
-         class R = Reference::Widgets::ThresholdMeter<>>
-class MeterWidget final : public ThresholdMeterBaseWidget<R, LabWidget, kLeftMeterIndex, kRightMeterIndex>
+         class R = Reference::Widgets::ThresholdMeter<>,
+         const char kTitle[] = {},
+         FaustParameterIndex kMidSideIndex = kFaustParameterCount>
+class MeterWidget final : public ThresholdMeterBaseWidget<R, LabWidget, kLeftMeterIndex, kRightMeterIndex, kTitle, kMidSideIndex>
 {
-    using BaseWidget = ThresholdMeterBaseWidget<R, LabWidget, kLeftMeterIndex, kRightMeterIndex>;
+    using BaseWidget = ThresholdMeterBaseWidget<R, LabWidget, kLeftMeterIndex, kRightMeterIndex, kTitle, kMidSideIndex>;
 
 public:
     MeterWidget(LabWidget* const parent)
@@ -249,10 +357,12 @@ public:
 template<FaustParameterIndex kParameterIndex,
          FaustParameterIndex kLeftMeterIndex,
          FaustParameterIndex kRightMeterIndex,
-         class R = Reference::Widgets::ThresholdMeter<>>
-class ThresholdMeterWidget final : public ThresholdMeterBaseWidget<R, LabParameterWidget, kLeftMeterIndex, kRightMeterIndex>
+         class R = Reference::Widgets::ThresholdMeter<>,
+         const char kTitle[] = {},
+         FaustParameterIndex kMidSideIndex = kFaustParameterCount>
+class ThresholdMeterWidget final : public ThresholdMeterBaseWidget<R, LabParameterWidget, kLeftMeterIndex, kRightMeterIndex, kTitle, kMidSideIndex>
 {
-    using BaseWidget = ThresholdMeterBaseWidget<R, LabParameterWidget, kLeftMeterIndex, kRightMeterIndex>;
+    using BaseWidget = ThresholdMeterBaseWidget<R, LabParameterWidget, kLeftMeterIndex, kRightMeterIndex, kTitle, kMidSideIndex>;
 
     static constexpr const LibreAudioParameter& kParameterSlider = kFaustParameters[kParameterIndex];
 

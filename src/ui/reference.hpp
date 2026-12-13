@@ -540,6 +540,7 @@ namespace Reference {
         struct ThresholdMeter : Zero {
             static constexpr const MouseCursor cursor = kMouseCursorUpDown;
             static constexpr const uint padding = 1;
+            static constexpr const float fontSize = 0.f; // skip labels when 0
             struct Meter {
                 static constexpr const Color backgroundColor = Colors::track;
                 static constexpr const Color borderColor = Color(0.f, 0.f, 0.f, 0.45f);
@@ -573,6 +574,9 @@ namespace Reference {
             struct Track : Base::Track {
                 static constexpr const uint width = 8 * 2;
             };
+            static constexpr const Color color = Colors::ink3;
+            static constexpr const float fontSize = 10;
+            static constexpr const float letterSpacing = fontSize * 0.08f;
             static constexpr const uint width = 0;
         };
 

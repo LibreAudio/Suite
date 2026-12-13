@@ -60,6 +60,16 @@ struct LabMetrics {
 // extra classes for specific fields
 
 template<class R, class R2>
+struct LabMetricsBorder {
+    const float border;
+    const float borderRadius;
+
+    LabMetricsBorder(const LabMetrics<R>& m)
+        : border(R2::border * m.s),
+          borderRadius(R2::borderRadius * m.s) {}
+};
+
+template<class R, class R2>
 struct LabMetricsWidth {
     const float width;
 

@@ -21,6 +21,8 @@ namespace LibreAudio {
 
 static constexpr const char kTextCOMPRESSION_RESPONSE[] = "COMPRESSION RESPONSE";
 static constexpr const char kTextDETECTOR[] = "DETECTOR";
+static constexpr const char kTextGAIN_REDUCTION[] = "GAIN";
+static constexpr const char kTextINPUT[] = "INPUT";
 static constexpr const char kTextSIDECHAIN[] = "SIDECHAIN";
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -143,7 +145,9 @@ using CompressorExpertPageWidget = StaticContainerSizeHintPairWidget<
                     kFaustParameterThreshold,
                     kFaustParameterLevel_1,
                     kFaustParameterLevel_2,
-                    Reference::Widgets::BigThresholdMeter<>
+                    Reference::Widgets::BigThresholdMeter<>,
+                    kTextINPUT,
+                    kFaustParameterMid_side
                 >
             >,
             StaticVerticalCompressorBoxFrameWidget<
@@ -168,7 +172,9 @@ using CompressorExpertPageWidget = StaticContainerSizeHintPairWidget<
                 MeterWidget<
                     kFaustParameterGr_1,
                     kFaustParameterGr_2,
-                    Reference::Widgets::BigMeter<>
+                    Reference::Widgets::BigMeter<>,
+                    kTextGAIN_REDUCTION,
+                    kFaustParameterMid_side
                 >
             >
         >
