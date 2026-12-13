@@ -172,7 +172,7 @@ using CompressorExpertPageWidget = StaticContainerSizeHintPairWidget<
                 MeterWidget<
                     kFaustParameterGr_1,
                     kFaustParameterGr_2,
-                    Reference::Widgets::BigMeter<>,
+                    Reference::Widgets::BigMeter<Reference::Colors::acc6>,
                     kTextGAIN_REDUCTION,
                     kFaustParameterMid_side
                 >
