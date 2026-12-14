@@ -304,8 +304,19 @@ function(las_add_plugin LABEL)
         empty.c
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-parameters.hpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}/config.h
+        # used for presets, all need to be present before build starts
+        ${CMAKE_CURRENT_BINARY_DIR}/compressor-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/deesser-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/delay-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/djFilter-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/glueBus-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/limiter-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/mbComp5-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/reverb-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/springReverb-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/vocalDoubler-parameters.hpp
       FILES_DSP
-        ${DSP_FILE}
+        ${DSP_CPP_FILE}
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.hpp
       ${EXTRA_ARGS}
