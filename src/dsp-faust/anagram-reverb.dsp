@@ -206,21 +206,21 @@ with {
     // long. It drives the six parameters below linearly between their
     // endpoints, replacing their individual sliders. The macro is smoothed
     // once, so all six glide together and keep their relationship.
-    macro_size = anagram1_group(hslider("[1]size[unit:%] [style:knob] [symbol:macro_size] ",
-                                30, 0, 100, 1)) /100 : smoo(0.5);
+    macro_size = anagram1_group(hslider("[1]Size[style:knob][symbol:macro_size] ",
+                                3, 0, 10, 0.1)) /10 : smoo(0.5);
 
     // --- macro: Tone ---
     // Dark to bright. Both damping cutoffs sweep together on a log scale,
     // while the bass multiplier falls, so the low end tightens as the top
     // opens. Replaces the Damping, HF Damping and Bass Multiply sliders.
-    macro_tone = anagram1_group(hslider("[2]tone[unit:%] [style:knob] [symbol:macro_tone] ",
-                                30, 0, 100, 1)) /100 : smoo(0.5);
+    macro_tone = anagram1_group(hslider("[2]Tone[style:knob][symbol:macro_tone] ",
+                                3, 0, 10, 0.1)) /10 : smoo(0.5);
 
-    macro_modulation = anagram1_group(hslider("[4]modulation [unit:%] [style:knob] [symbol:macro_modulation]",
-                                0, 0, 100,1)) /100 : smoo(0.5);
+    macro_modulation = anagram1_group(hslider("[4]Modulation[style:knob] [symbol:macro_modulation]",
+                                0, 0, 10, 0.1)) /10 : smoo(0.5);
 
-    macro_diffusion = anagram1_group(hslider("[3]diffusion [unit:%] [style:knob] [symbol:macro_diffusion]",
-                                50, 0, 100,1)) /100 : smoo(0.5);
+    macro_diffusion = anagram1_group(hslider("[3]Diffusion[style:knob] [symbol:macro_diffusion]",
+                                5, 0, 10, 0.1)) /10 : smoo(0.5);
 
     // --- early reflection controls ---
     predelay = lerp(5,30,macro_size);
@@ -241,9 +241,9 @@ with {
     // stage), 1 = ER output (tail continues the reflections).
     tailfeed = lerp(0,40, macro_diffusion) / 100 : smoo(0.5);
 
-    decay = lerp(0.2, 12.0, macro_size);                // 0.2 .. 12 s
+    decay = lerp(0.2, 10.0, macro_size);                // 0.2 .. 12 s
 
-    tsize = lerp(0.5, MAXSIZE, macro_size);             // 0.5 .. 2.0
+    tsize = lerpLog(0.5, MAXSIZE, macro_size);             // 0.5 .. 2.0
 
     // Decay below Bass Freq, as a multiple of Decay.
     bassmult = lerp(1.8, 0.8, macro_tone);              // 1.8 .. 0.8
@@ -266,8 +266,13 @@ with {
 
     // --- input ---
     // Wet-path cuts, ahead of the taps and the tank.
-    lowcut = lerp(40,60,macro_tone);
-    highcut = lerp(7000,8000,macro_tone) : min(0.45 * ma.SR);
+    // lowcut = lerp(40,60,macro_tone);
+    // highcut = lerp(7000,8000,macro_tone) : min(0.45 * ma.SR);
+    lowcut = anagram2_group(hslider("[5]Highpass[unit:Hz] [scale:log] [style:knob] [symbol:lowcut]",
+                              40, 20, 1000, 1));
+    highcut = anagram2_group(hslider("[6]Lowpass[unit:Hz] [scale:log] [style:knob] [symbol:highcut]",
+                               8000, 1000, 20000, 1)) : min(0.45 * ma.SR);
+
 
     // --- dimension ---
     // One macro: sweeps mode 1 -> 2 depth and raises the added side signal
@@ -326,7 +331,7 @@ with {
     // ER/Tail balance: -100 = early reflections only, 0 = both at full level,
     // +100 = tail only. Same overshoot-and-clamp trick as Dry-Wet, so the ends
     // mute one stage completely. Multiplies the two Volume faders.
-    ertail = anagram1_group(hslider("[5] ER/Tail [unit:%] [style:knob] [symbol:er_tail][label:ER/Tail]
+    ertail = anagram1_group(hslider("[5] Early-Tail [unit:%] [style:knob] [symbol:er_tail][label:ER/Tail]
         [tooltip: -100 = early reflections only, 0 = both at full level, +100 = tail only.]",
         0, -100, 100, 1)) / 100 : si.smoo;
     ertailb = max(-1, min(1, ertail * 1.0001));
@@ -409,7 +414,10 @@ with {
                       tlR : meterdb : tail_meterR);
     };
 
-    incut = fi.highpass(1, lowcut) : fi.lowpass(1, highcut);
+    // incut = fi.highpass(1, lowcut) : fi.lowpass(1, highcut);
+    incut = fi.highpass(5, lowcut) : fi.lowpass(1, highcut);
+    // incut = fi.svf.hp(lowcut,0.7) : fi.svf.lp(highcut,0.7);
+
 
     // Equal-power crossfade between ER output and source for the tank feed.
     // FEEDNORM makes up the ER leg's lower level (measured at default ER
@@ -527,8 +535,8 @@ lerp(a, b, t) = a + (b - a) * t;
 // Geometric interpolation for parameters whose feel is logarithmic (Hz).
 lerpLog(a, b, t) = a * pow(b / a, t);
 
-hflim_amount = anagram2_group(hslider("[1]De-Ess[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:02]", 0, 0, 100, 1)) / 100;
-hflim_meter  = hidden_group(hbargraph("[5]HFlim Reduction[unit:dB][symbol:deess_meter]", 0, 18));
+hflim_amount = anagram2_group(hslider("[1]HF-Limit[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:02]", 0, 0, 10, 0.1)) / 10;
+hflim_meter  = anagram2_group(vbargraph("[2]HFlim Reduction[unit:dB][symbol:deess_meter]", 0, 18));
 
 hflim_split  = lerp(hfLimSplitAt0,  hfLimSplitAt100,  hflim_amount);
 hflim_thresh = lerp(hfLimThreshAt0, hfLimThreshAt100, hflim_amount);
@@ -575,9 +583,9 @@ duckAttAt0    = 0.005;  duckAttAt100    = 0.002;  // s
 // tail suppressed through gaps between phrases.
 duckRelAt0    = 0.300;  duckRelAt100    = 0.150;  // s
 
-duck_amount = anagram2_group(hslider("[2] Duck [unit:%] [style:knob] [symbol:duck_amount]",
-                                0, 0, 100, 1)) / 100;
-duck_meter  = hidden_group(hbargraph("[6] Duck GR [unit:dB] [symbol:duck_meter]", 0, 18));
+duck_amount = anagram2_group(hslider("[3] Duck [unit:%] [style:knob] [symbol:duck_amount]",
+                                0, 0, 10, 0.1)) / 10;
+duck_meter  = anagram2_group(vbargraph("[4] Duck GR [unit:dB] [symbol:duck_meter]", 0, 18));
 
 duck_thresh = lerp(duckThreshAt0, duckThreshAt100, duck_amount);
 duck_ratio  = lerp(duckRatioAt0,  duckRatioAt100,  duck_amount);
