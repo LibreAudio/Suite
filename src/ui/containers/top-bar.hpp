@@ -78,8 +78,8 @@ class TopBar : public LabReferenceContainerWidget<Reference::TopBar, Horizontal>
     // ----------------------------------------------------------------------------------------------------------------
 
     const std::array<std::shared_ptr<LabWidget>, 3> fWidgetsLeft = {
-        addWidget<SignetWidget>(),
-        addWidget<PluginNameWidget>(),
+        addWidget<SignetWidget<>>(),
+        addWidget<PluginNameWidget<>>(),
         addSpacer(),
     };
     const std::array<std::shared_ptr<LabWidget>, 2> fWidgetsExpert = {

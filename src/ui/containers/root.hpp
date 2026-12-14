@@ -6,6 +6,7 @@
 
 #include "las-resources.h"
 
+#include "../base.hpp"
 #include "../reference.hpp"
 #include "../widgets/shader.hpp"
 #include "../_lab/root.hpp"

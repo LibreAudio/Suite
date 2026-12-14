@@ -8,6 +8,7 @@
 #include "../_lab/interface.hpp"
 
 #include "LibreAudioIPC.hpp"
+#include "LibreAudioParameters.hpp"
 
 #include "Application.hpp"
 #include "DistrhoUtils.hpp"

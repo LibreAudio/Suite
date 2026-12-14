@@ -176,7 +176,7 @@ private:
         Rectangle<float> bounds;
         BaseWidget::fontSize(R::fontSize * this->fScaleFactor);
         BaseWidget::textAlign(0);
-        BaseWidget::textLetterSpacing(R::letterSpacing * this->fScaleFactor);
+        BaseWidget::textLetterSpacing(R::fontSize * R::letterSpacing * this->fScaleFactor);
         BaseWidget::textBounds(0, 0, fText, nullptr, bounds);
 
         if constexpr (orientation == Horizontal)

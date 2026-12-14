@@ -30,7 +30,7 @@ struct LabMetrics {
           margin(d_roundToIntPositive(R::margin * s)),
           padding(d_roundToIntPositive(R::padding * s)),
           fontSize(R::fontSize * s),
-          letterSpacing(R::letterSpacing * s) {}
+          letterSpacing(R::fontSize * R::letterSpacing) {}
 
     explicit LabMetrics(const LabTopLevelWidget* const widget)
         : s(widget->getScaleFactor()),
@@ -41,7 +41,7 @@ struct LabMetrics {
           margin(d_roundToIntPositive(R::margin * s)),
           padding(d_roundToIntPositive(R::padding * s)),
           fontSize(R::fontSize * s),
-          letterSpacing(R::letterSpacing * s) {}
+          letterSpacing(R::fontSize * R::letterSpacing) {}
 
     template<class R2>
     explicit LabMetrics(const LabMetrics<R2>& m)
@@ -53,7 +53,7 @@ struct LabMetrics {
           margin(d_roundToIntPositive(R::margin * s)),
           padding(d_roundToIntPositive(R::padding * s)),
           fontSize(R::fontSize * s),
-          letterSpacing(R::letterSpacing * s) {}
+          letterSpacing(R::fontSize * R::letterSpacing) {}
 };
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -92,7 +92,7 @@ struct LabMetricsFontSize {
 
     LabMetricsFontSize(const LabMetrics<R>& m)
         : fontSize(R2::fontSize * m.s),
-          letterSpacing(R2::letterSpacing * m.s) {}
+          letterSpacing(R2::fontSize * R2::letterSpacing) {}
 };
 
 // --------------------------------------------------------------------------------------------------------------------

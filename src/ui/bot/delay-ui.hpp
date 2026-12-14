@@ -139,7 +139,7 @@ private:
     {
         fontFace("regular");
         fontSize(kFontSize * fScaleFactor);
-        textLetterSpacing(Reference::Widgets::NumberBox<>::Name::letterSpacing * fScaleFactor);
+        textLetterSpacing(Reference::Widgets::NumberBox<>::Name::fontSize * Reference::Widgets::NumberBox<>::Name::letterSpacing * fScaleFactor);
     }
 
     void onNanoDisplay() final

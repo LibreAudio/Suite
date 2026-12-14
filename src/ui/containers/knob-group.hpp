@@ -416,7 +416,7 @@ private:
             beginPath();
             fontSize(R::Bracket::fontSize * fScaleFactor);
             textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
-            textLetterSpacing(R::Bracket::letterSpacing * fScaleFactor);
+            textLetterSpacing(R::Bracket::fontSize * R::Bracket::letterSpacing * fScaleFactor);
 
             // TODO text shadow
             // fillColor(Color(R::Bracket::color.minus(30), 0.5f));

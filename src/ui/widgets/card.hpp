@@ -104,13 +104,13 @@ private:
         BaseWidget::fillColor(isChecked ? R::Title::color〡selected : R::Title::color);
         BaseWidget::fontSize(R::Title::fontSize * this->fScaleFactor);
         BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_TOP);
-        BaseWidget::textLetterSpacing(R::Title::letterSpacing * this->fScaleFactor);
+        BaseWidget::textLetterSpacing(R::Title::fontSize * R::Title::letterSpacing * this->fScaleFactor);
         BaseWidget::text(w * 0.5f, margin, BaseWidget::getName());
 
         BaseWidget::fillColor(R::Subtitle::color);
         BaseWidget::fontSize(R::Subtitle::fontSize * this->fScaleFactor);
         BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_MIDDLE);
-        BaseWidget::textLetterSpacing(R::Subtitle::letterSpacing * this->fScaleFactor);
+        BaseWidget::textLetterSpacing(R::Subtitle::fontSize * R::Subtitle::letterSpacing * this->fScaleFactor);
         BaseWidget::textBox(margin, h * 0.5f + margin * 0.5f, w - margin * 2, fSubtitle);
 
         if (BaseWidget::isCheckable() && BaseWidget::isChecked())

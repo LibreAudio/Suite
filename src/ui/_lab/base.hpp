@@ -311,7 +311,7 @@ protected:
             BaseWidget::fillColor(color);
             BaseWidget::fontSize(R::fontSize * fScaleFactor);
             BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_MIDDLE);
-            BaseWidget::textLetterSpacing(R::letterSpacing * fScaleFactor);
+            BaseWidget::textLetterSpacing(R::fontSize * R::letterSpacing * fScaleFactor);
             BaseWidget::text(w * 0.5f, h * 0.5f, text);
         }
     }

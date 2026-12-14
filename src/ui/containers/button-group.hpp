@@ -105,11 +105,17 @@ template <class R, typename... Args>
 class StaticButtonGroupWidget : public ButtonGroupWidget<R>
 {
     using BaseWidget = ButtonGroupWidget<R>;
-    using BaseWidget::BaseWidget;
 
     const std::array<std::shared_ptr<LabButtonBaseWidget>, sizeof...(Args)> _ {
         this->template addWidgetButton<Args>()...
     };
+
+public:
+    StaticButtonGroupWidget(LabWidget* const parent)
+        : BaseWidget(parent)
+    {
+        BaseWidget::updateSize(true);
+    }
 };
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -123,6 +129,13 @@ class StaticParameterButtonGroupWidget : public ButtonGroupWidget<R>
     const std::array<std::shared_ptr<LabButtonBaseWidget>, sizeof...(Args)> _ {
         this->template addParameterButton<Args>()...
     };
+
+public:
+    StaticParameterButtonGroupWidget(LabWidget* const parent)
+        : BaseWidget(parent)
+    {
+        BaseWidget::updateSize(true);
+    }
 };
 
 // --------------------------------------------------------------------------------------------------------------------

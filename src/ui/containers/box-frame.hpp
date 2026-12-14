@@ -14,11 +14,12 @@ namespace LibreAudio {
 
 // --------------------------------------------------------------------------------------------------------------------
 
-template<Orientation kOrientation, uint kNumRows = 1, bool kIncludeHeader = false>
-class BoxFrameWidget : public LabReferenceContainerWidget<Reference::Widgets::BoxFrame<kNumRows, kIncludeHeader>,
-                                                          kIncludeHeader ? Vertical : kOrientation>
+template<Orientation kOrientation,
+         uint kNumRows = 1,
+         bool kIncludeHeader = false,
+         class R = Reference::Widgets::BoxFrame<kNumRows, kIncludeHeader>>
+class BoxFrameWidget : public LabReferenceContainerWidget<R, kIncludeHeader ? Vertical : kOrientation>
 {
-    using R = Reference::Widgets::BoxFrame<kNumRows, kIncludeHeader>;
     using BaseWidget = LabReferenceContainerWidget<R, kIncludeHeader ? Vertical : kOrientation>;
     using BaseWidget::BaseWidget;
 
@@ -32,13 +33,13 @@ class BoxFrameWidget : public LabReferenceContainerWidget<Reference::Widgets::Bo
     std::conditional_t<kSeparateBodyLayout, std::shared_ptr<BodyWidgetType>, Unused> fBody;
 
 protected:
-    template<class W>
-    std::enable_if_t<kIncludeHeader, std::shared_ptr<LabWidget>> addHeader()
+    template<class W, typename... Args>
+    std::enable_if_t<kIncludeHeader, std::shared_ptr<LabWidget>> addHeader(Args... args)
     {
-        fHeader = BaseWidget::template addWidget<W, Fixed>();
+        fHeader = BaseWidget::template addWidget<W, Fixed, Args...>();
 
         if constexpr (kSeparateBodyLayout)
-            fBody = BaseWidget::template addWidget<BodyWidgetType, Expanding>();
+            fBody = BaseWidget::template addWidget<BodyWidgetType, Expanding, Args...>();
 
         return fHeader;
     }
@@ -65,6 +66,20 @@ protected:
             return fBody->template addWidget<W, sizeHint, Args...>();
 
         return BaseWidget::template addWidget<W, sizeHint, Args...>();
+    }
+
+    void updateSize(const bool updateChildren) override
+    {
+        BaseWidget::updateSize(updateChildren);
+
+        if constexpr (kIncludeHeader)
+        {
+            if (LabWidget* const header = fHeader.get())
+            {
+                const LabMetrics<typename R::Header> m { this };
+                header->setWidth(BaseWidget::getWidth() - (m.border + m.margin) * 2);
+            }
+        }
     }
 };
 

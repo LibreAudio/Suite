@@ -24,7 +24,7 @@ namespace Reference {
 
     struct Common {
         static constexpr const float fontSize = 17.f;
-        static constexpr const float letterSpacing = fontSize * 0.01f;
+        static constexpr const float letterSpacing = 0.01f;
         // static constexpr const uint margin = 12;
 
         static constexpr const uint margin = 8;
@@ -99,9 +99,11 @@ namespace Reference {
         static constexpr const Color backgroundGradientStart { 0x2c, 0x2c, 0x34 };
         static constexpr const Color backgroundGradientStop { 0x2a, 0x2a, 0x2f };
         static constexpr const Color borderColor { 0, 0, 0, AlphaIntensivity::minor };
+#ifndef LIBREAUDIO_ANAGRAM_TEST_WINDOW
         static constexpr const uint border = 1;
         static constexpr const uint margin = 12;
         static constexpr const uint padding = margin;
+#endif
     };
 
     struct TopBar : Zero {
@@ -145,14 +147,14 @@ namespace Reference {
         struct Value {
             static constexpr const Color color = Colors::ink2;
             static constexpr const float fontSize = 11;
-            // static constexpr const float letterSpacing = fontSize * 0.02f;
+            // static constexpr const float letterSpacing = 0.02f;
             // font-mono
         };
 
         struct Unit {
             static constexpr const Color color = Colors::ink3;
             static constexpr const float fontSize = 10;
-            // static constexpr const float letterSpacing = fontSize * 0.02f;
+            // static constexpr const float letterSpacing = 0.02f;
             // font-ui
         };
     };
@@ -218,7 +220,7 @@ namespace Reference {
                         static constexpr const Color color〡hover = kColor;
                         static constexpr const MouseCursor cursor = kMouseCursorHand;
                         static constexpr const float fontSize = Header::height * 0.75f;
-                        static constexpr const float letterSpacing = fontSize * 0.01f;
+                        static constexpr const float letterSpacing = 0.01f;
                         static constexpr const uint borderRadius = 4;
                     };
 
@@ -237,7 +239,7 @@ namespace Reference {
                 struct Title : Zero {
                     static constexpr const Color color = kColor;
                     static constexpr const float fontSize = Header::height * 0.75f;
-                    static constexpr const float letterSpacing = fontSize * 0.01f;
+                    static constexpr const float letterSpacing = 0.01f;
                     static constexpr const float height = Header::height;
                 };
             };
@@ -293,7 +295,7 @@ namespace Reference {
             static constexpr const MouseCursor cursor = kMouseCursorHand;
             static constexpr const uint padding = Common::margin / 2;
             static constexpr const float fontSize = 13.f;
-            static constexpr const float letterSpacing = fontSize * 0.08f;
+            static constexpr const float letterSpacing = 0.08f;
             struct Box : Zero {
                 static constexpr const Color backgroundColor = Colors::track;
                 static constexpr const Color borderColor = Colors::borderColorLight;
@@ -317,7 +319,7 @@ namespace Reference {
             static constexpr const uint borderRadius = 5;
             static constexpr const uint padding = Common::margin / 2;
             static constexpr const float fontSize = 13.f;
-            static constexpr const float letterSpacing = fontSize * 0.08f;
+            static constexpr const float letterSpacing = 0.08f;
             struct Box : Zero {
                 static constexpr const Color backgroundColor = Colors::track;
                 static constexpr const Color borderColor = Colors::borderColorLight;
@@ -359,7 +361,7 @@ namespace Reference {
             struct Name {
                 static constexpr const Color color = Colors::acc1;
                 static constexpr const float fontSize = 21;
-                static constexpr const float letterSpacing = fontSize * 0.01f;
+                static constexpr const float letterSpacing = 0.01f;
                 // text-shadow
             };
             struct Value {
@@ -377,7 +379,7 @@ namespace Reference {
         struct FloatingLineSlider : Zero {
             static constexpr const MouseCursor cursor = kMouseCursorUpDown;
             static constexpr const float fontSize = 14.f;
-            static constexpr const float letterSpacing = 1.f;
+            static constexpr const float letterSpacing = 0.08f;
             static constexpr const uint margin = 4;
             static constexpr const uint padding = 7;
         };
@@ -426,7 +428,7 @@ namespace Reference {
             struct Bracket {
                 static constexpr const Color color = Colors::bracket;
                 static constexpr const float fontSize = 15;
-                static constexpr const float letterSpacing = fontSize * 0.01;
+                static constexpr const float letterSpacing = 0.01;
                 static constexpr const uint height = 10;
                 static constexpr const uint margin = 0;
                 static constexpr const uint padding = 6;
@@ -467,29 +469,45 @@ namespace Reference {
             static constexpr const uint height = Common::rowHeight;
             struct Name {
                 static constexpr const Color color = Colors::ink3;
+               #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+                static constexpr const float fontSize = 22.f;
+               #else
                 static constexpr const float fontSize = 11.f;
-                static constexpr const float letterSpacing = fontSize * 0.08f;
+               #endif
+                static constexpr const float letterSpacing = 0.08f;
             };
             struct Value {
                 static constexpr const Color color = kAccentColor;
+               #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+                static constexpr const float fontSize = 36.f;
+               #else
                 static constexpr const float fontSize = 18.f;
+               #endif
                 static constexpr const float letterSpacing = 0.f;
             };
             struct Unit {
                 static constexpr const Color color = Colors::ink3;
+               #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+                static constexpr const float fontSize = 22.f;
+               #else
                 static constexpr const float fontSize = 11.f;
+               #endif
                 static constexpr const float letterSpacing = 0.f;
             };
             struct Bar {
                 static constexpr const Color color = kAccentColor;
                 static constexpr const Color color〡deactivated = Color(0.f, 0.f, 0.f, 0.5f);
+               #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+                static constexpr const uint height = 4;
+               #else
                 static constexpr const uint height = 2;
+               #endif
             };
         };
 
         struct PluginName : Zero {
             static constexpr const Color color = Colors::acc1;
-            static constexpr const float fontSize = 26.f;
+            static constexpr const float fontSize = 28.f;
             static constexpr const float letterSpacing = 0.f;
         };
 
@@ -576,7 +594,7 @@ namespace Reference {
             };
             static constexpr const Color color = Colors::ink3;
             static constexpr const float fontSize = 10;
-            static constexpr const float letterSpacing = fontSize * 0.08f;
+            static constexpr const float letterSpacing = 0.08f;
             static constexpr const uint width = 0;
         };
 

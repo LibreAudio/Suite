@@ -17,9 +17,9 @@ namespace LibreAudio {
 
 // --------------------------------------------------------------------------------------------------------------------
 
-class PluginNameWidget final : public LabReferenceWidget<Reference::Widgets::PluginName>
+template<class R = Reference::Widgets::PluginName>
+class PluginNameWidget final : public LabReferenceWidget<R>
 {
-    using R = Reference::Widgets::PluginName;
     using BaseWidget = LabReferenceWidget<R>;
 
     char fName[sizeof(DISTRHO_PLUGIN_NAME) - 3];
@@ -44,12 +44,12 @@ private:
 
         BaseWidget::onNanoDisplay();
 
-        fillColor(R::color);
-        fontFace("title_regular");
-        fontSize(m.fontSize);
-        textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
-        textLetterSpacing(m.letterSpacing);
-        text(m.width * 0.5f, m.height * 0.5f, fName);
+        BaseWidget::fillColor(R::color);
+        BaseWidget::fontFace("title_regular");
+        BaseWidget::fontSize(m.fontSize);
+        BaseWidget::textAlign(BaseWidget::ALIGN_LEFT | BaseWidget::ALIGN_MIDDLE);
+        BaseWidget::textLetterSpacing(m.letterSpacing);
+        BaseWidget::text(0, m.height * 0.5f, fName);
     }
 
     void updateSize(const bool updateChildren) final
@@ -58,13 +58,11 @@ private:
         const float borderAndMarginSize = (m.border + m.margin) * 2;
 
         Rectangle<float> bounds;
-        fontSize(m.fontSize);
-        textAlign(ALIGN_LEFT | ALIGN_TOP);
-        textLetterSpacing(m.letterSpacing);
-        textBounds(0, 0, fName, nullptr, bounds);
-        // FIXME
-        // setSize(bounds.getWidth() + borderAndMarginSize, bounds.getHeight() + borderAndMarginSize);
-        setWidth(bounds.getWidth() + borderAndMarginSize);
+        BaseWidget::fontSize(m.fontSize);
+        BaseWidget::textAlign(BaseWidget::ALIGN_LEFT | BaseWidget::ALIGN_TOP);
+        BaseWidget::textLetterSpacing(m.letterSpacing);
+        BaseWidget::textBounds(0, 0, fName, nullptr, bounds);
+        BaseWidget::setWidth(bounds.getWidth() + borderAndMarginSize);
 
         BaseWidget::updateSize(updateChildren);
     }

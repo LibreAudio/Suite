@@ -278,6 +278,8 @@ function(las_add_plugin LABEL)
         ${UI_CPP_FILE}
         LibreAudioBaseUI.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/las-resources.h
+      NO_SHARED_RESOURCES
+      USE_FILE_BROWSER
       ${EXTRA_ARGS}
     )
 
