@@ -28,6 +28,18 @@ import("stdfaust.lib");
 
 process = reverb;
 
+// lerp utilities
+lerp(a, b, t) = a + (b - a) * t;
+lerpLog(a, b, t) = a * pow(b / a, t);
+
+// lambda: 0 = lerp, 1 = lerpLog, smooth power-mean path in between.
+// p = 1-lambda; p -> 0 is the geometric limit, where 1/p and pow(x, 1/p) blow up.
+lerpMix(a, b, t, lambda) = select2(abs(p) < 1e-3, pm, lerpLog(a, b, t)) with {
+    p  = 1.0 - lambda;
+    pv = select2(abs(p) < 1e-3, p, 1.0);        // keeps 1/pv finite when p == 0
+    pm = pow((1.0 - t) * pow(a, p) + t * pow(b, p), 1.0 / pv);
+};
+
 //======================== tap tables =========================================
 // Times in ms, gains linear, one set per matrix path. Direct sets (A, B) and
 // cross sets (C, D) carry matched energy. Gain envelopes are a hand-drawn
@@ -241,7 +253,7 @@ with {
     // stage), 1 = ER output (tail continues the reflections).
     tailfeed = lerp(0,40, macro_diffusion) / 100 : smoo(0.5);
 
-    decay = lerp(0.2, 10.0, macro_size);                // 0.2 .. 12 s
+    decay = lerpMix(0.2, 12.0, macro_size,0.7);                // 0.2 .. 12 s
 
     tsize = lerpLog(0.5, MAXSIZE, macro_size);             // 0.5 .. 2.0
 
@@ -529,11 +541,6 @@ hfLimSplitAt0  = 3000;  hfLimSplitAt100  = 1000;  // Hz - crossover
 hfLimThreshAt0 =   -2;  hfLimThreshAt100 =   -14; // dB - high-over-low excess before limiting
 hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8;
 hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - max reduction
-
-lerp(a, b, t) = a + (b - a) * t;
-
-// Geometric interpolation for parameters whose feel is logarithmic (Hz).
-lerpLog(a, b, t) = a * pow(b / a, t);
 
 hflim_amount = anagram2_group(hslider("[1]HF-Limit[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:02]", 0, 0, 10, 0.1)) / 10;
 hflim_meter  = anagram2_group(vbargraph("[2]HFlim Reduction[unit:dB][symbol:deess_meter]", 0, 18));
