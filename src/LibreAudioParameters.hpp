@@ -9,7 +9,7 @@
 
 #include LIBREAUDIO_PLUGIN_PARAMETERS_INCLUDE
 
-#if LIBREAUDIO_WANT_COMMON_IO
+#ifdef LIBREAUDIO_DESKTOP
 #include "common_input-parameters.hpp"
 #include "common_output-parameters.hpp"
 #endif
@@ -35,7 +35,7 @@ enum CommonParameters {
     kCommonParameterCount
 };
 
-#if LIBREAUDIO_WANT_COMMON_IO
+#ifdef LIBREAUDIO_DESKTOP
 enum Groups {
     kGroupInput,
     kGroupOutput,
@@ -46,7 +46,7 @@ enum Groups {
 enum Parameters {
     kParametersCommonStart,
     kParametersCommonEnd = kParametersCommonStart + kCommonParameterCount - 1,
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     kParametersInputStart,
     kParametersInputEnd = kParametersInputStart + common_input::kFaustParameterCount - 1,
     kParametersOutputStart,
@@ -81,7 +81,7 @@ inline constexpr const LibreAudioParameter kCommonDryWetParameter = {
     .bracket = "",
     .label = "",
     .shortlabel = "",
-   #ifdef _DARKGLASS_DEVICE_PABLITO
+   #ifdef LIBREAUDIO_PABLITO
     .name = "Blend",
    #else
     .name = "Dry / Wet",
@@ -139,7 +139,7 @@ inline constexpr const LibreAudioParameter& getParameter(const uint32_t index) n
         index >= kParametersExtraStart ? extra::kParameters[index - kParametersExtraStart] :
        #endif
         index >= kParametersMainStart ? kFaustParameters[index - kParametersMainStart] :
-       #if LIBREAUDIO_WANT_COMMON_IO
+       #ifdef LIBREAUDIO_DESKTOP
         index >= kParametersOutputStart ? common_output::kFaustParameters[index - kParametersOutputStart + kCommonIOParameters] :
         index >= kParametersInputStart ? common_input::kFaustParameters[index - kParametersInputStart] :
        #endif

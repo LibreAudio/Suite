@@ -4,7 +4,9 @@
 
 #pragma once
 
+#ifdef LIBREAUDIO_PABLITO
 #define DISTRHO_PLUGIN_ABBREVIATION "ADT"
 #define DISTRHO_PLUGIN_ANAGRAM_BLOCK_IMAGE_OFF "ADT_mono_bypassed_200.png"
 #define DISTRHO_PLUGIN_ANAGRAM_BLOCK_IMAGE_ON "ADT_mono_200.png"
-#define DISTRHO_PLUGIN_LV2_CATEGORY "lv2:ModulatorPlugin"
+#define DISTRHO_PLUGIN_LV2_CATEGORY "dg:ModulationBlock, lv2:ModulatorPlugin"
+#endif

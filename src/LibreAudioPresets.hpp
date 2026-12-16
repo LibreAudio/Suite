@@ -6,6 +6,7 @@
 
 #include "config.h"
 
+#ifdef LIBREAUDIO_DESKTOP
 #include "compressor-parameters.hpp"
 #include "deesser-parameters.hpp"
 #include "delay-parameters.hpp"
@@ -16,6 +17,7 @@
 #include "reverb-parameters.hpp"
 #include "springReverb-parameters.hpp"
 #include "vocalDoubler-parameters.hpp"
+#endif
 
 // --------------------------------------------------------------------------------------------------------------------
 
@@ -35,6 +37,7 @@ inline constexpr const std::array<float[0], 0> _kPresetValues = {};
 
 inline constexpr const std::array<FaustParameterIndex, 0> _kIgnoredPresetParameters = {};
 
+#ifdef LIBREAUDIO_DESKTOP
 // --------------------------------------------------------------------------------------------------------------------
 
 namespace compressor {
@@ -350,6 +353,9 @@ inline constexpr const std::array _kIgnoredPresetParameters = {
 };
 
 }
+
+// --------------------------------------------------------------------------------------------------------------------
+#endif
 
 // --------------------------------------------------------------------------------------------------------------------
 // export presets if available, otherwise fallback to none

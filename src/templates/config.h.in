@@ -29,11 +29,6 @@
 #define DISTRHO_PLUGIN_UNIQUE_ID {{meta.unique_id}}
 #define DISTRHO_PLUGIN_URI "https://libreaudio.org/plugins/{{id}}"
 
-{% if id in ["adtDoubler", "adtDoubler_stereo"] %}
-// optional common IO
-#define LIBREAUDIO_WANT_COMMON_IO 0
-{% endif %}
-
 {% for w in active if w.symbol == "dpf_bpm" %}
 // optional time controls
 #define LIBREAUDIO_WANT_TIMEPOS_BPM 1
@@ -54,7 +49,7 @@
 #define LIBREAUDIO_WANT_DRYWET {{1 if meta.drywet == "true" else 0}}
 
 // optional UI graphs (fft analyzer, waveform, etc)
-#ifdef LIBREAUDIO_CUSTOM_UI
+#ifdef LIBREAUDIO_DESKTOP_UI
 {% if meta.graph is defined %}
 #define LIBREAUDIO_WANT_GRAPH 1
     {% if meta.graph == "analyzer" %}

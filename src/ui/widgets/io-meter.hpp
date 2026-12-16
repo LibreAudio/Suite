@@ -12,10 +12,6 @@
 
 #include "LibreAudioParameters.hpp"
 
-#if ! LIBREAUDIO_WANT_COMMON_IO
-#error Cannot include this file for plugins without common IO
-#endif
-
 namespace LibreAudio {
 
 // --------------------------------------------------------------------------------------------------------------------

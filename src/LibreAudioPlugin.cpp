@@ -4,7 +4,7 @@
 
 #include "LibreAudioPlugin.hpp"
 
-#ifndef _DARKGLASS_DEVICE_PABLITO
+#ifndef LIBREAUDIO_PABLITO
 #include "extra/ScopedDenormalDisable.hpp"
 #endif
 
@@ -13,7 +13,7 @@
 #include "LibreAudioPresets.hpp"
 #include "LibreAudioStates.hpp"
 
-#if LIBREAUDIO_WANT_COMMON_IO
+#ifdef LIBREAUDIO_DESKTOP
 #if DISTRHO_PLUGIN_NUM_INPUTS != 2
 #error common IO can only be used for stereo plugins
 #endif
@@ -21,11 +21,12 @@
 #include "common_input-dsp.hpp"
 #include "common_output-dsp.hpp"
 #endif
+
 #if LIBREAUDIO_WANT_EXTRA_PROCESSOR
 #include LIBREAUDIO_EXTRA_DSP_INCLUDE
 #endif
 
-#ifdef LIBREAUDIO_CUSTOM_UI
+#ifdef LIBREAUDIO_DESKTOP_UI
 #include <memory>
 #endif
 
@@ -47,7 +48,7 @@ LibreAudioPlugin::LibreAudioPlugin()
     : Plugin(kParametersCount, 0, kStateCount),
       fCommonParameterValues(new float[kCommonParameterCount]),
       fMainDSP(createDSP())
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     , fInputDSP(common_input::createDSP())
     , fOutputDSP(common_output::createDSP())
    #endif
@@ -76,7 +77,7 @@ LibreAudioPlugin::LibreAudioPlugin()
             fMainDSP->set(i, kPresetValues[0][i]);
     }
 
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     fInputDSP->init(iSampleRate);
     fOutputDSP->init(iSampleRate);
    #endif
@@ -97,7 +98,7 @@ LibreAudioPlugin::~LibreAudioPlugin()
    #endif
 
     delete fMainDSP;
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     delete fInputDSP;
     delete fOutputDSP;
    #endif
@@ -191,7 +192,7 @@ void LibreAudioPlugin::initParameter(uint32_t index, Parameter& parameter)
         initLibreAudioParameter(parameter, getParameter(index));
         break;
    #endif
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     case kParametersInputStart ... kParametersInputEnd:
         parameter.groupId = kGroupInput;
         initLibreAudioParameter(parameter, getParameter(index));
@@ -203,7 +204,7 @@ void LibreAudioPlugin::initParameter(uint32_t index, Parameter& parameter)
    #endif
     default:
         DISTRHO_SAFE_ASSERT_RETURN(index < kParametersCount,);
-       #if LIBREAUDIO_WANT_COMMON_IO
+       #ifdef LIBREAUDIO_DESKTOP
         parameter.groupId = kGroupMain;
        #endif
         initLibreAudioParameter(parameter, getParameter(index));
@@ -216,7 +217,29 @@ void LibreAudioPlugin::initParameter(uint32_t index, Parameter& parameter)
     }
 }
 
-#ifdef LIBREAUDIO_CUSTOM_UI
+#ifdef LIBREAUDIO_DESKTOP
+void LibreAudioPlugin::initPortGroup(const uint32_t groupId, PortGroup& portGroup)
+{
+    switch (static_cast<Groups>(groupId))
+    {
+    case kGroupInput:
+        portGroup.name = "Input";
+        portGroup.symbol = "input";
+        break;
+    case kGroupOutput:
+        portGroup.name = "Output";
+        portGroup.symbol = "output";
+        break;
+    case kGroupMain:
+        portGroup.name = DISTRHO_PLUGIN_NAME;
+        portGroup.symbol = DISTRHO_PLUGIN_LABEL;
+        portGroup.symbol.toBasic();
+        break;
+    }
+}
+#endif
+
+#ifdef LIBREAUDIO_DESKTOP_UI
 void LibreAudioPlugin::initState(const uint32_t index, State& state)
 {
     state.hints = kStateIsOnlyForUI;
@@ -250,28 +273,6 @@ void LibreAudioPlugin::initState(const uint32_t index, State& state)
 }
 #endif
 
-#if LIBREAUDIO_WANT_COMMON_IO
-void LibreAudioPlugin::initPortGroup(const uint32_t groupId, PortGroup& portGroup)
-{
-    switch (static_cast<Groups>(groupId))
-    {
-    case kGroupInput:
-        portGroup.name = "Input";
-        portGroup.symbol = "input";
-        break;
-    case kGroupOutput:
-        portGroup.name = "Output";
-        portGroup.symbol = "output";
-        break;
-    case kGroupMain:
-        portGroup.name = DISTRHO_PLUGIN_NAME;
-        portGroup.symbol = DISTRHO_PLUGIN_LABEL;
-        portGroup.symbol.toBasic();
-        break;
-    }
-}
-#endif
-
 // --------------------------------------------------------------------------------------------------------------------
 // Internal data
 
@@ -281,7 +282,7 @@ float LibreAudioPlugin::getParameterValue(const uint32_t index) const
     {
     case kParametersCommonStart ... kParametersCommonEnd:
         return fCommonParameterValues[index - kParametersCommonStart];
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     case kParametersInputStart ... kParametersInputEnd:
         return fInputDSP->get(index - kParametersInputStart);
     case kParametersOutputStart ... kParametersOutputEnd:
@@ -307,7 +308,7 @@ void LibreAudioPlugin::setParameterValue(uint32_t index, const float value)
     case kParametersCommonStart ... kParametersCommonEnd:
         fCommonParameterValues[index - kParametersCommonStart] = value;
         break;
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     case kParametersInputStart ... kParametersInputEnd:
         fInputDSP->set(index - kParametersInputStart, value);
         break;
@@ -335,7 +336,7 @@ void LibreAudioPlugin::setParameterValue(uint32_t index, const float value)
         if (! fMuting.load())
             doUnmute();
         break;
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     case kParametersInputStart + common_input::kFaustParameterInput_ms_on:
         fOutputDSP->set(common_output::kFaustParameterInput_ms_on, value);
         break;
@@ -343,7 +344,7 @@ void LibreAudioPlugin::setParameterValue(uint32_t index, const float value)
     }
 }
 
-#ifdef LIBREAUDIO_CUSTOM_UI
+#ifdef LIBREAUDIO_DESKTOP_UI
 void LibreAudioPlugin::setState(const char* const key [[maybe_unused]], const char* const value [[maybe_unused]])
 {
    #if LIBREAUDIO_WANT_GRAPH
@@ -389,7 +390,7 @@ void LibreAudioPlugin::deactivate()
 
 void LibreAudioPlugin::run(const float** const inputs, float** const outputs, const uint32_t frames)
 {
-   #ifndef _DARKGLASS_DEVICE_PABLITO
+   #ifndef LIBREAUDIO_PABLITO
     const ScopedDenormalDisable sdd;
    #endif
 
@@ -402,7 +403,7 @@ void LibreAudioPlugin::run(const float** const inputs, float** const outputs, co
         fGlobalDryValue.clearToTargetValue();
         fGlobalWetValue.clearToTargetValue();
         fMainDSP->reset();
-       #if LIBREAUDIO_WANT_COMMON_IO
+       #ifdef LIBREAUDIO_DESKTOP
         fInputDSP->reset();
         fOutputDSP->reset();
        #endif
@@ -450,7 +451,7 @@ void LibreAudioPlugin::run(const float** const inputs, float** const outputs, co
         }
        #endif
 
-       #if LIBREAUDIO_WANT_COMMON_IO
+       #ifdef LIBREAUDIO_DESKTOP
         fInputDSP->run(cycleFrames, fCycleBuffer);
        #endif
 
@@ -472,7 +473,7 @@ void LibreAudioPlugin::run(const float** const inputs, float** const outputs, co
         writeToRunnerBuffer(cycleFrames);
        #endif
 
-       #if LIBREAUDIO_WANT_COMMON_IO
+       #ifdef LIBREAUDIO_DESKTOP
         fOutputDSP->run(cycleFrames, fCycleBuffer);
        #endif
 
@@ -536,7 +537,7 @@ void LibreAudioPlugin::sampleRateChanged(const double newSampleRate)
 
     const int sampleRate = d_roundToIntPositive(newSampleRate);
     fMainDSP->rate(sampleRate);
-   #if LIBREAUDIO_WANT_COMMON_IO
+   #ifdef LIBREAUDIO_DESKTOP
     fInputDSP->rate(sampleRate);
     fOutputDSP->rate(sampleRate);
    #endif

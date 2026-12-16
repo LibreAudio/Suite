@@ -2,6 +2,12 @@
 # Copyright (C) 2026 Filipe Coelho <falktx@falktx.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+if(${LIBREAUDIO_PABLITO})
+  set(DSP_FILE_PREFIX "pablito/")
+else()
+  set(DSP_FILE_PREFIX "")
+endif()
+
 # ---------------------------------------------------------------------------------------------------------------------
 # function to generate $TARGET-dsp.{c,h}pp and $TARGET-parameters.{c,h}pp
 # used for common code and DPF plugins
@@ -23,9 +29,9 @@ function(las_generate_faust_cpp TARGET)
       -X--in-place
       -X--class-name -X${CLASS}
       -X--super-class-name -XFaustDSP
-      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${TARGET}.dsp
+      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
     DEPENDS
-      dsp-faust/${TARGET}.dsp
+      dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
       templates/dsp.cpp.in
     VERBATIM
   )
@@ -39,9 +45,9 @@ function(las_generate_faust_cpp TARGET)
       -c ${TARGET}
       -o ${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT}-dsp.hpp
       -Did=${OUTPUT}
-      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${TARGET}.dsp
+      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
     DEPENDS
-      dsp-faust/${TARGET}.dsp
+      dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
       templates/dsp.hpp.in
     VERBATIM
   )
@@ -55,9 +61,9 @@ function(las_generate_faust_cpp TARGET)
       -c ${TARGET}
       -o ${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT}-parameters.hpp
       -Did=${OUTPUT}
-      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${TARGET}.dsp
+      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
     DEPENDS
-      dsp-faust/${TARGET}.dsp
+      dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
       templates/parameters.hpp.in
     VERBATIM
   )
@@ -88,10 +94,10 @@ function(las_generate_faust_plugin TARGET)
       -l c
       -o ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}/config.h
       -Did=${TARGET}
-      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${TARGET}.dsp
+      ${CMAKE_SOURCE_DIR}/src/dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
     DEPENDS
       ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}
-      dsp-faust/${TARGET}.dsp
+      dsp-faust/${DSP_FILE_PREFIX}${TARGET}.dsp
       templates/config.h.in
     VERBATIM
   )
@@ -134,11 +140,13 @@ endfunction()
 # ---------------------------------------------------------------------------------------------------------------------
 # common definitions between all plugins
 
-las_generate_faust_cpp(common/input)
-las_generate_faust_cpp(common/output)
-las_generate_resources()
+if (${LIBREAUDIO_DESKTOP})
+  las_generate_faust_cpp(common/input)
+  las_generate_faust_cpp(common/output)
+  las_generate_resources()
+endif()
 
-if (${LIBREAUDIO_CUSTOM_UI})
+if (${LIBREAUDIO_DESKTOP_UI})
   set(dpf__NO_SHARED_RESOURCES TRUE)
   set(dpf__USE_FILE_BROWSER TRUE)
   set(dpf__USE_WEB_VIEW FALSE)
@@ -148,32 +156,34 @@ endif()
 # ---------------------------------------------------------------------------------------------------------------------
 # common las-dsp-common
 
-add_library(las-dsp-common STATIC)
+if (${LIBREAUDIO_DESKTOP})
+  add_library(las-dsp-common STATIC)
 
-set_target_properties(las-dsp-common
-  PROPERTIES
-    INTERPROCEDURAL_OPTIMIZATION OFF
-    POSITION_INDEPENDENT_CODE ON
-)
+  set_target_properties(las-dsp-common
+    PROPERTIES
+      INTERPROCEDURAL_OPTIMIZATION OFF
+      POSITION_INDEPENDENT_CODE ON
+  )
 
-target_include_directories(las-dsp-common
-  PRIVATE
-    .
-    ../deps/DPF/distrho
-)
+  target_include_directories(las-dsp-common
+    PRIVATE
+      .
+      ../deps/DPF/distrho
+  )
 
-target_sources(las-dsp-common
-  PRIVATE
-    ${CMAKE_CURRENT_BINARY_DIR}/common_input-dsp.cpp
-    ${CMAKE_CURRENT_BINARY_DIR}/common_input-dsp.hpp
-    ${CMAKE_CURRENT_BINARY_DIR}/common_output-dsp.cpp
-    ${CMAKE_CURRENT_BINARY_DIR}/common_output-dsp.hpp
-)
+  target_sources(las-dsp-common
+    PRIVATE
+      ${CMAKE_CURRENT_BINARY_DIR}/common_input-dsp.cpp
+      ${CMAKE_CURRENT_BINARY_DIR}/common_input-dsp.hpp
+      ${CMAKE_CURRENT_BINARY_DIR}/common_output-dsp.cpp
+      ${CMAKE_CURRENT_BINARY_DIR}/common_output-dsp.hpp
+  )
+endif()
 
 # ---------------------------------------------------------------------------------------------------------------------
 # common las-ui
 
-if (${LIBREAUDIO_CUSTOM_UI})
+if (${LIBREAUDIO_DESKTOP_UI})
   add_library(las-ui STATIC)
 
   set_target_properties(las-ui
@@ -217,7 +227,7 @@ endif()
 function(las_add_plugin LABEL)
   set(TARGET "la-${LABEL}")
 
-  file(READ dsp-faust/${LABEL}.dsp DSP_FILE_CONTENTS)
+  file(READ dsp-faust/${DSP_FILE_PREFIX}${LABEL}.dsp DSP_FILE_CONTENTS)
 
   set(EXTRA_ARGS)
   if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
@@ -249,27 +259,34 @@ function(las_add_plugin LABEL)
     set(UI_CPP_FILE LibreAudioUI.cpp)
   endif()
 
-  if (${LIBREAUDIO_CUSTOM_UI})
+  set(EXTRA_COMMON_FILES)
+  if (${LIBREAUDIO_DESKTOP})
+    # used for presets, all need to be present before build starts
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/compressor-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/deesser-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/delay-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/djFilter-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/glueBus-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/limiter-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/mbComp5-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/reverb-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/springReverb-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/vocalDoubler-parameters.hpp)
+    # common IO
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/common_input-parameters.hpp)
+    list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/common_output-parameters.hpp)
+    list(APPEND EXTRA_DSP_LIBS las-dsp-common)
+  endif()
+
+  if (${LIBREAUDIO_DESKTOP_UI})
     dpf_add_plugin(${TARGET}
       TARGETS
         au clap lv2 vst3 jack
       FILES_COMMON
         empty.c
-        ${CMAKE_CURRENT_BINARY_DIR}/common_input-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/common_output-parameters.hpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-parameters.hpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}/config.h
-        # used for presets, all need to be present before build starts
-        ${CMAKE_CURRENT_BINARY_DIR}/compressor-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/deesser-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/delay-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/djFilter-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/glueBus-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/limiter-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/mbComp5-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/reverb-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/springReverb-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/vocalDoubler-parameters.hpp
+        ${EXTRA_COMMON_FILES}
       FILES_DSP
         ${DSP_CPP_FILE}
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.cpp
@@ -285,9 +302,8 @@ function(las_add_plugin LABEL)
 
     target_link_libraries(${TARGET}-dsp
       PRIVATE
-        las-dsp-common
         nlohmann_json::nlohmann_json
-        ${EXTRA_UI_LIBS}
+        ${EXTRA_DSP_LIBS}
     )
 
     target_link_libraries(${TARGET}-ui
@@ -306,17 +322,7 @@ function(las_add_plugin LABEL)
         empty.c
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-parameters.hpp
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}/config.h
-        # used for presets, all need to be present before build starts
-        ${CMAKE_CURRENT_BINARY_DIR}/compressor-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/deesser-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/delay-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/djFilter-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/glueBus-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/limiter-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/mbComp5-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/reverb-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/springReverb-parameters.hpp
-        ${CMAKE_CURRENT_BINARY_DIR}/vocalDoubler-parameters.hpp
+        ${EXTRA_COMMON_FILES}
       FILES_DSP
         ${DSP_CPP_FILE}
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.cpp
@@ -341,7 +347,9 @@ function(las_add_plugin LABEL)
       VERSION_MINOR=${CMAKE_PROJECT_VERSION_MINOR}
       VERSION_PATCH=${CMAKE_PROJECT_VERSION_PATCH}
       $<$<BOOL:${LIBREAUDIO_BLOCK_SIZE}>:LIBREAUDIO_BLOCK_SIZE=${LIBREAUDIO_BLOCK_SIZE}>
-      $<$<BOOL:${LIBREAUDIO_CUSTOM_UI}>:LIBREAUDIO_CUSTOM_UI>
+      $<$<BOOL:${LIBREAUDIO_DESKTOP}>:LIBREAUDIO_DESKTOP>
+      $<$<BOOL:${LIBREAUDIO_DESKTOP_UI}>:LIBREAUDIO_DESKTOP_UI>
+      $<$<BOOL:${LIBREAUDIO_PABLITO}>:LIBREAUDIO_PABLITO>
   )
 
   target_include_directories(${TARGET}
@@ -362,11 +370,13 @@ endfunction()
 # ---------------------------------------------------------------------------------------------------------------------
 # setup all plugins
 
-file(GLOB
-  LIBREAUDIO_PLUGINS
-    CONFIGURE_DEPENDS
-      dsp-faust/*.dsp
-)
+if(${LIBREAUDIO_DESKTOP} OR ${LIBREAUDIO_PABLITO})
+  file(GLOB
+    LIBREAUDIO_PLUGINS
+      CONFIGURE_DEPENDS
+        dsp-faust/${DSP_FILE_PREFIX}*.dsp
+  )
+endif()
 
 foreach(PLUGIN ${LIBREAUDIO_PLUGINS})
   string(REGEX REPLACE "^(.*)/(.*)\.dsp$" "\\2" PLUGIN "${PLUGIN}")

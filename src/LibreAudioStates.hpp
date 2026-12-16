@@ -13,7 +13,7 @@ START_NAMESPACE_DISTRHO
 // --------------------------------------------------------------------------------------------------------------------
 
 enum States : uint8_t {
-#ifndef _DARKGLASS_DEVICE_PABLITO
+#ifdef LIBREAUDIO_DESKTOP_UI
     kStateMode,
     kStateCurrentSnapshot,
     kStateSnapshotValuesA,
@@ -26,7 +26,7 @@ enum States : uint8_t {
 
 // --------------------------------------------------------------------------------------------------------------------
 
-#ifndef _DARKGLASS_DEVICE_PABLITO
+#ifdef LIBREAUDIO_DESKTOP_UI
 
 #define LIBREAUDIO_STATE_KEY_SNAPSHOT_VALUES_PREFIX "snapshot_values_"
 

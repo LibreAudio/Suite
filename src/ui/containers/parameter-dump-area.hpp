@@ -7,9 +7,7 @@
 #include "../containers/knob-group.hpp"
 #include "../containers/main-area.hpp"
 #include "../containers/pill-toggles-area.hpp"
-#if LIBREAUDIO_WANT_COMMON_IO
 #include "../widgets/io-meter.hpp"
-#endif
 
 #include "../base.hpp"
 

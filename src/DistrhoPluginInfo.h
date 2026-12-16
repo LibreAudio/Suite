@@ -10,14 +10,6 @@
 #include "config-custom.h"
 #endif
 
-// optional common IO
-#ifdef _DARKGLASS_DEVICE_PABLITO
-#define LIBREAUDIO_WANT_COMMON_IO 0
-#endif
-#ifndef LIBREAUDIO_WANT_COMMON_IO
-#define LIBREAUDIO_WANT_COMMON_IO 1
-#endif
-
 // optional time controls
 #ifndef LIBREAUDIO_WANT_TIMEPOS_BPM
 #define LIBREAUDIO_WANT_TIMEPOS_BPM 0
@@ -60,7 +52,7 @@
 #define DISTRHO_PLUGIN_LICENSE "GPL-3.0-or-later"
 #define DISTRHO_PLUGIN_MAKER "Libre Audio"
 
-#ifdef LIBREAUDIO_CUSTOM_UI
+#ifdef LIBREAUDIO_DESKTOP_UI
 #define DISTRHO_PLUGIN_HAS_UI 1
 #define DISTRHO_PLUGIN_WANT_STATE 1
 #ifndef DISTRHO_UI_DEFAULT_WIDTH

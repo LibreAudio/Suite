@@ -5,9 +5,7 @@
 #pragma once
 
 #include "central-area.hpp"
-#if LIBREAUDIO_WANT_COMMON_IO
 #include "../widgets/io-meter.hpp"
-#endif
 
 namespace LibreAudio {
 
@@ -43,13 +41,9 @@ public:
     }
 
 private:
-   #if LIBREAUDIO_WANT_COMMON_IO
     const std::shared_ptr<LabWidget> fInputMeter = addWidget<GainMeterWidget<Input>>();
-   #endif
     const std::shared_ptr<CentralAreaWidget> fCentralArea = addWidget<CentralAreaWidget, Expanding>();
-   #if LIBREAUDIO_WANT_COMMON_IO
     const std::shared_ptr<LabWidget> fOutputMeter = addWidget<GainMeterWidget<Output>>();
-   #endif
 };
 
 // --------------------------------------------------------------------------------------------------------------------

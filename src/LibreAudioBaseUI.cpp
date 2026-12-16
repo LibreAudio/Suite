@@ -325,7 +325,6 @@ void LibreAudioBaseUI::stateChanged(const char* const key, const char* const val
             }
            #endif
 
-           #if LIBREAUDIO_WANT_COMMON_IO
             for (uint32_t i = 0; i < common_input::kFaustParameterCount; ++i)
             {
                 const LibreAudioParameter& param = common_input::kFaustParameters[i];
@@ -353,7 +352,6 @@ void LibreAudioBaseUI::stateChanged(const char* const key, const char* const val
                     parameterValues[kParametersOutputStart + i - kCommonIOParameters] = fParameterValues[kParametersOutputStart + i - kCommonIOParameters];
                 }
             }
-           #endif
 
             for (uint32_t i = 0; i < kFaustParameterCount; ++i)
             {
@@ -804,7 +802,6 @@ void LibreAudioBaseUI::snapshotDataToSave(const uint32_t snapshot,
             jparameters["dry_wet"] = parameterValues[kCommonParameterDryWet];
            #endif
 
-           #if LIBREAUDIO_WANT_COMMON_IO
             for (uint32_t i = 0; i < common_input::kFaustParameterCount; ++i)
             {
                 const LibreAudioParameter& param = common_input::kFaustParameters[i];
@@ -824,7 +821,6 @@ void LibreAudioBaseUI::snapshotDataToSave(const uint32_t snapshot,
 
                 jparameters[param.symbol] = parameterValues[kParametersOutputStart + i - kCommonIOParameters];
             }
-           #endif
 
             for (uint32_t i = 0; i < kFaustParameterCount; ++i)
             {
