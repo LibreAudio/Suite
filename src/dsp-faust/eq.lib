@@ -4,7 +4,7 @@
 // https://github.com/LibreAudio/Suite/tree/main/docs/ABOUT.md
 
 //=============================================================================
-// eq.lib - the filter sections of EQ42 (eq.dsp), as building blocks for EQs
+// eq.lib - the bell filter sections of EQ42 (eq.dsp), as building blocks for EQs
 // with any number of bands.
 //
 // Faust port of x42-eq / fil4.lv2 - https://github.com/x42/fil4.lv2
