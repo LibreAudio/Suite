@@ -543,7 +543,7 @@ hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8;
 hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - max reduction
 
 hflim_amount = anagram2_group(hslider("[1]HF Compr[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:01]", 0, 0, 10, 0.1)) / 10;
-hflim_meter  = anagram2_group(vbargraph("[2]HF GR Reduction[unit:dB][symbol:deess_meter[accentcolor:01]", 0, 18));
+hflim_meter  = anagram2_group(vbargraph("[2]HF GR[unit:dB][symbol:deess_meter[accentcolor:01]", 0, 18));
 
 hflim_split  = lerp(hfLimSplitAt0,  hfLimSplitAt100,  hflim_amount);
 hflim_thresh = lerp(hfLimThreshAt0, hfLimThreshAt100, hflim_amount);
