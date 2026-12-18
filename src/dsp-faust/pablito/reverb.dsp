@@ -218,20 +218,20 @@ with {
     // long. It drives the six parameters below linearly between their
     // endpoints, replacing their individual sliders. The macro is smoothed
     // once, so all six glide together and keep their relationship.
-    macro_size = anagram1_group(hslider("[1]Size[style:knob][symbol:macro_size] ",
+    macro_size = anagram1_group(hslider("[1]Size[style:knob][symbol:macro_size][accentcolor:01]",
                                 3, 0, 10, 0.1)) /10 : smoo(0.5);
 
     // --- macro: Tone ---
     // Dark to bright. Both damping cutoffs sweep together on a log scale,
     // while the bass multiplier falls, so the low end tightens as the top
     // opens. Replaces the Damping, HF Damping and Bass Multiply sliders.
-    macro_tone = anagram1_group(hslider("[2]Tone[style:knob][symbol:macro_tone] ",
+    macro_tone = anagram1_group(hslider("[2]Tone[style:knob][symbol:macro_tone][accentcolor:02] ",
                                 3, 0, 10, 0.1)) /10 : smoo(0.5);
 
-    macro_modulation = anagram1_group(hslider("[4]Modulation[style:knob] [symbol:macro_modulation]",
+    macro_modulation = anagram1_group(hslider("[4]Modulation[style:knob] [symbol:macro_modulation][accentcolor:03]",
                                 0, 0, 10, 0.1)) /10 : smoo(0.5);
 
-    macro_diffusion = anagram1_group(hslider("[3]Diffusion[style:knob] [symbol:macro_diffusion]",
+    macro_diffusion = anagram1_group(hslider("[3]Diffusion[style:knob] [symbol:macro_diffusion][accentcolor:04]",
                                 5, 0, 10, 0.1)) /10 : smoo(0.5);
 
     // --- early reflection controls ---
@@ -280,9 +280,9 @@ with {
     // Wet-path cuts, ahead of the taps and the tank.
     // lowcut = lerp(40,60,macro_tone);
     // highcut = lerp(7000,8000,macro_tone) : min(0.45 * ma.SR);
-    lowcut = anagram2_group(hslider("[5]Highpass[unit:Hz] [scale:log] [style:knob] [symbol:lowcut]",
+    lowcut = anagram2_group(hslider("[5]Highpass[unit:Hz] [scale:log] [style:knob] [symbol:lowcut][accentcolor:03]",
                               40, 20, 1000, 1));
-    highcut = anagram2_group(hslider("[6]Lowpass[unit:Hz] [scale:log] [style:knob] [symbol:highcut]",
+    highcut = anagram2_group(hslider("[6]Lowpass[unit:Hz] [scale:log] [style:knob] [symbol:highcut][accentcolor:03]",
                                8000, 1000, 20000, 1)) : min(0.45 * ma.SR);
 
 
@@ -332,7 +332,7 @@ with {
 
     // Centre passes dry and wet at unity; toward Wet attenuates dry, toward
     // Dry attenuates wet.
-    drywet = anagram1_group(hslider("[6] Dry-Wet [unit:%] [style:knob] [symbol:drywet][label:Dry-Wet][accentcolor:01][easy]
+    drywet = anagram1_group(hslider("[6] Dry-Wet [unit:%] [style:knob] [symbol:drywet][label:Dry-Wet][accentcolor:06]
         [tooltip: At centre both dry and wet pass at full level. Toward Dry reduces wet; toward Wet reduces dry.]",
         -50, -100, 100, 1)) / 100 : si.smoo;
     // Overshoot slightly and clamp so the ends mute fully.
@@ -343,7 +343,7 @@ with {
     // ER/Tail balance: -100 = early reflections only, 0 = both at full level,
     // +100 = tail only. Same overshoot-and-clamp trick as Dry-Wet, so the ends
     // mute one stage completely. Multiplies the two Volume faders.
-    ertail = anagram1_group(hslider("[5] Early-Tail [unit:%] [style:knob] [symbol:er_tail][label:ER/Tail]
+    ertail = anagram1_group(hslider("[5] Early-Tail [unit:%] [style:knob] [symbol:er_tail][label:ER/Tail][accentcolor:05]
         [tooltip: -100 = early reflections only, 0 = both at full level, +100 = tail only.]",
         0, -100, 100, 1)) / 100 : si.smoo;
     ertailb = max(-1, min(1, ertail * 1.0001));
@@ -542,8 +542,8 @@ hfLimThreshAt0 =   -2;  hfLimThreshAt100 =   -14; // dB - high-over-low excess b
 hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8;
 hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - max reduction
 
-hflim_amount = anagram2_group(hslider("[1]HF-Limit[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:02]", 0, 0, 10, 0.1)) / 10;
-hflim_meter  = anagram2_group(vbargraph("[2]HFlim Reduction[unit:dB][symbol:deess_meter]", 0, 18));
+hflim_amount = anagram2_group(hslider("[1]HF Compr[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:01]", 0, 0, 10, 0.1)) / 10;
+hflim_meter  = anagram2_group(vbargraph("[2]HF GR Reduction[unit:dB][symbol:deess_meter[accentcolor:01]", 0, 18));
 
 hflim_split  = lerp(hfLimSplitAt0,  hfLimSplitAt100,  hflim_amount);
 hflim_thresh = lerp(hfLimThreshAt0, hfLimThreshAt100, hflim_amount);
@@ -590,9 +590,9 @@ duckAttAt0    = 0.005;  duckAttAt100    = 0.002;  // s
 // tail suppressed through gaps between phrases.
 duckRelAt0    = 0.300;  duckRelAt100    = 0.150;  // s
 
-duck_amount = anagram2_group(hslider("[3] Duck [unit:%] [style:knob] [symbol:duck_amount]",
+duck_amount = anagram2_group(hslider("[3] Duck [unit:%] [style:knob] [symbol:duck_amount][accentcolor:02]",
                                 0, 0, 10, 0.1)) / 10;
-duck_meter  = anagram2_group(vbargraph("[4] Duck GR [unit:dB] [symbol:duck_meter]", 0, 18));
+duck_meter  = anagram2_group(vbargraph("[4] Duck GR [unit:dB] [symbol:duck_meter][accentcolor:02]", 0, 18));
 
 duck_thresh = lerp(duckThreshAt0, duckThreshAt100, duck_amount);
 duck_ratio  = lerp(duckRatioAt0,  duckRatioAt100,  duck_amount);
