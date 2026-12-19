@@ -23,7 +23,11 @@ namespace LibreAudio {
 
 template<const Color& kThresholdColor = Reference::Colors::acc1>
 struct VuMeterReference : Reference::Zero {
-    using Box = Reference::Widgets::NumberBox<>;
+    using Box = Reference::Widgets::NumberBox<kThresholdColor>;
+   #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+    static constexpr uint width = Reference::Widgets::NumberBox<>::width;
+   #endif
+    static constexpr uint height = Reference::Widgets::NumberBox<>::height;
     static constexpr const Color scaleColor = Reference::Colors::ink3;
     static constexpr const Color needleColor = Reference::Colors::ink;
     static constexpr const Color thresholdColor = kThresholdColor;
@@ -43,24 +47,32 @@ struct VuMeterReference : Reference::Zero {
     static constexpr const float thresholdDotRadius = 0.8f;
 };
 
-// kHeight, in unscaled pixels, may make the box taller than a number box; the meter keeps its size, centred in it
-template<const Color& kThresholdColor = Reference::Colors::acc1, uint kHeight = Reference::Widgets::NumberBox<>::height>
+template<class R = VuMeterReference<>>
 class VuMeterWidget final : public LabWidget,
                             private IdleCallback
 {
-    using R = VuMeterReference<kThresholdColor>;
-
     const uint32_t fMeterId;
-    const uint32_t fThresholdId;
+    const uint32_t fThresholdId = UINT32_MAX;
     const float fMin;
     const float fMax;
 
     // as drawn
     float fValue;
-    float fThreshold;
+    float fThreshold = 0.f;
     double fLastTime = 0;
 
 public:
+    explicit VuMeterWidget(LabWidget* const parent, const FaustParameterIndex meter)
+        : LabWidget(parent),
+          fMeterId(kParametersMainStart + meter),
+          fMin(kFaustParameters[meter].min),
+          fMax(kFaustParameters[meter].max),
+          fValue(kFaustParameters[meter].min)
+    {
+        updateSize(false);
+        addIdleCallback(this);
+    }
+
     explicit VuMeterWidget(LabWidget* const parent, const FaustParameterIndex meter, const FaustParameterIndex threshold)
         : LabWidget(parent),
           fMeterId(kParametersMainStart + meter),
@@ -82,7 +94,7 @@ private:
         fLastTime = now;
 
         const float target = fInterface->getParameterValue(fMeterId);
-        const float threshold = fInterface->getParameterValue(fThresholdId);
+        const float threshold = fThresholdId != UINT32_MAX ? fInterface->getParameterValue(fThresholdId) : 0.f;
         bool changed = false;
 
         if (std::abs(target - fValue) < (fMax - fMin) * 0.0005f)
@@ -208,8 +220,9 @@ private:
     // kHeight tall, as wide as its container makes it
     void updateSize(const bool updateChildren) final
     {
-        setSize(std::max(1u, getWidth()), d_roundToUnsignedInt(kHeight * fScaleFactor));
-        LabWidget::updateSize(updateChildren);
+        updateReferenceSize<R>();
+        // setSize(std::max(1u, getWidth()), d_roundToUnsignedInt(kHeight * fScaleFactor));
+        // LabWidget::updateSize(updateChildren);
     }
 };
 

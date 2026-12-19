@@ -10,6 +10,7 @@ option(LIBREAUDIO_BLOCK_SIZE "Optimize for a specific block size")
 option(LIBREAUDIO_PLUGINS_ANAGRAM "Build Anagram-specific plugins" FALSE)
 option(LIBREAUDIO_PLUGINS_DESKTOP "Build regular desktop plugins" TRUE)
 option(LIBREAUDIO_OPENGL_UI "Enable OpenGL UI (for desktop plugins and tools)" TRUE)
+option(LIBREAUDIO_TOOLS_ANAGRAM "Build Anagram-specific tools" FALSE)
 
 # deal with conflicting options
 if(${LIBREAUDIO_PLUGINS_ANAGRAM})
@@ -17,6 +18,12 @@ if(${LIBREAUDIO_PLUGINS_ANAGRAM})
   set(LIBREAUDIO_OPENGL_UI FALSE)
 elseif(${LIBREAUDIO_PLUGINS_DESKTOP})
   set(LIBREAUDIO_PLUGINS_ANAGRAM FALSE)
+endif()
+
+if(${LIBREAUDIO_TOOLS_ANAGRAM})
+  set(LIBREAUDIO_PLUGINS_ANAGRAM TRUE)
+  set(LIBREAUDIO_PLUGINS_DESKTOP FALSE)
+  set(LIBREAUDIO_OPENGL_UI TRUE)
 endif()
 
 set(CMAKE_C_EXTENSIONS ON)
@@ -134,3 +141,8 @@ add_subdirectory(deps/json)
 
 # main source folder
 add_subdirectory(src)
+
+# optional anagram UI tools
+if (${LIBREAUDIO_TOOLS_ANAGRAM})
+  add_subdirectory(src/ui-anagram)
+endif()

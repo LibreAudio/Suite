@@ -55,7 +55,9 @@ constexpr const Color& accentColor() noexcept
     else return Reference::Colors::acc6;
 }
 
-using VoiceIsolationVuMeterWidget = VuMeterWidget<accentColor<kFaustParameterThreshold>(), kBoxHeight>;
+using VoiceIsolationVuMeterWidget = VuMeterWidget<
+    Reference::Height<kBoxHeight, VuMeterReference<accentColor<kFaustParameterThreshold>()>>
+>;
 
 // --------------------------------------------------------------------------------------------------------------------
 // One group's controls: number boxes, which share whatever width the row gives the group, and controls of their own

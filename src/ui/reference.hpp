@@ -457,6 +457,21 @@ namespace Reference {
 
         template<const Color& kAccentColor = Colors::acc1>
         struct NumberBox : Zero {
+           #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+            static constexpr const Color backgroundColor = Color(Colors::track, 0.9f);
+            static constexpr const Color borderShadowColor { 0, 0, 0, 0.12f };
+            static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
+            static constexpr const Color shadowColor { kAccentColor, 0.6f };
+            static constexpr const Point<int> shadowOffset = { 0, 0 };
+            static constexpr const Size<int> shadowSize = { 0, 0 };
+            static constexpr const uint shadowFeather = 14;
+            static constexpr const MouseCursor cursor = kMouseCursorUpDown;
+            static constexpr const uint border = 2;
+            static constexpr const uint borderRadius = 10;
+            static constexpr const uint margin = 8;
+            static constexpr const uint width = 185;
+            static constexpr const uint height = 130;
+           #else
             static constexpr const Color backgroundColor = Colors::track;
             // static constexpr const Color borderColor = Color(0.f, 0.f, 0.f, 0.45f);
             static constexpr const Color borderColor = Colors::borderColorLight;
@@ -467,19 +482,21 @@ namespace Reference {
             static constexpr const uint borderRadius = 5;
             static constexpr const uint margin = 4;
             static constexpr const uint height = Common::rowHeight;
+           #endif
             struct Name {
                 static constexpr const Color color = Colors::ink3;
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-                static constexpr const float fontSize = 22.f;
+                static constexpr const float fontSize = 34.f;
+                static constexpr const float letterSpacing = 0.02f;
                #else
                 static constexpr const float fontSize = 11.f;
-               #endif
                 static constexpr const float letterSpacing = 0.08f;
+               #endif
             };
             struct Value {
                 static constexpr const Color color = kAccentColor;
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-                static constexpr const float fontSize = 36.f;
+                static constexpr const float fontSize = 48.f;
                #else
                 static constexpr const float fontSize = 18.f;
                #endif
@@ -488,7 +505,7 @@ namespace Reference {
             struct Unit {
                 static constexpr const Color color = Colors::ink3;
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-                static constexpr const float fontSize = 22.f;
+                static constexpr const float fontSize = 36.f;
                #else
                 static constexpr const float fontSize = 11.f;
                #endif
@@ -498,7 +515,7 @@ namespace Reference {
                 static constexpr const Color color = kAccentColor;
                 static constexpr const Color color〡deactivated = Color(0.f, 0.f, 0.f, 0.5f);
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-                static constexpr const uint height = 4;
+                static constexpr const uint height = 8;
                #else
                 static constexpr const uint height = 2;
                #endif
