@@ -20,6 +20,24 @@
 
 // --------------------------------------------------------------------------------------------------------------------
 
+static_assert(kFaustParameters.size() == kFaustParameterCount, "wrong number of parameters");
+
+template<uint16_t kFaustParameterIndex = 0>
+struct ParameterChecker
+{
+    static constexpr const LibreAudioParameter& kParameter = kFaustParameters[kFaustParameterIndex];
+    static_assert(kParameter.name != nullptr, "name must not be null");
+    static_assert(kParameter.unit != nullptr, "unit must not be null");
+    static constexpr const std::conditional_t<
+        kFaustParameterIndex + 1 < kFaustParameterCount,
+        ParameterChecker<kFaustParameterIndex + 1>,
+        char> kNext {};
+};
+
+inline constexpr const std::conditional_t<kFaustParameterCount != 0, ParameterChecker<>, char> _kParameterChecker {};
+
+// --------------------------------------------------------------------------------------------------------------------
+
 START_NAMESPACE_DISTRHO
 
 // --------------------------------------------------------------------------------------------------------------------
