@@ -26,11 +26,13 @@ struct ThresholdMeterMetrics : LabMetrics<R> {
 
 // --------------------------------------------------------------------------------------------------------------------
 
+inline constexpr const char kEmptyText[] = {};
+
 template<class R,
          class BaseWidget,
          FaustParameterIndex kLeftMeterIndex,
          FaustParameterIndex kRightMeterIndex,
-         const char kTitle[] = {},
+         const char kTitle[] = kEmptyText,
          FaustParameterIndex kMidSideIndex = kFaustParameterCount>
 class ThresholdMeterBaseWidget : public BaseWidget,
                                  private std::conditional_t<std::is_base_of_v<IdleCallback, BaseWidget>, Unused, IdleCallback>
