@@ -9,6 +9,8 @@
 #include "Application.hpp"
 #include "NanoVG.hpp"
 
+class TestWindow;
+
 START_NAMESPACE_DGL
 
 // --------------------------------------------------------------------------------------------------------------------
@@ -392,6 +394,7 @@ private:
 
     friend class BaseWidgetOf<NanoSubWidget>;
     friend class BaseWidgetOf<NanoTopLevelWidget>;
+    friend class ::TestWindow;
 };
 
 // --------------------------------------------------------------------------------------------------------------------

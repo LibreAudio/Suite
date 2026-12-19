@@ -33,5 +33,5 @@ target_sources(la-anagram-reverb-ui
     reverb.cpp
     ${CMAKE_BINARY_DIR}/src/reverb-parameters.hpp
     ${CMAKE_BINARY_DIR}/src/reverb/config.h
-    # /las-resources.h
+    # ${CMAKE_BINARY_DIR}/src/las-resources.h
 )
