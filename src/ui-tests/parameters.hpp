@@ -81,7 +81,7 @@ inline constexpr const std::array<LibreAudioParameter, kFaustParameterCount> kFa
         .init = 0.0,
         .min = 0.0,
         .max = 1.0,
-        .step = 0.1,
+        .step = 0.01,
         .accentcolor = 0,
         .scalePointCount = 0,
         .isBoolean = false,

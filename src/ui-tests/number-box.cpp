@@ -39,6 +39,70 @@ public:
     }
 
 private:
+    void idleCallback() override
+    {
+        RootBaseWidget::idleCallback();
+        repaint();
+    }
+
+    bool onMouse(const LabWidget::MouseEvent& ev) final
+    {
+        if (RootBaseWidget::onMouse(ev))
+            return true;
+
+        if (ev.press)
+            fMoveGrid = !fMoveGrid;
+
+        return true;
+    }
+
+    bool fMoveGrid = true;
+    float fLastOffset = 0;
+
+    void onNanoDisplay() final
+    {
+        const uint w = getWidth();
+        const uint h = getHeight();
+
+        static constexpr const float kLight = 0.2f;
+        static constexpr const float kDark = 0.8f;
+        static constexpr const float kSquareSize = 5;
+
+        save();
+        scale(fScaleFactor, fScaleFactor);
+
+        beginPath();
+        rect(0, 0, w, h);
+        fillColor(kLight, kLight, kLight);
+        fill();
+
+        const float offset = fLastOffset = fMoveGrid ? std::fmod(getTime() * 0.5, 1.0) * kSquareSize * 2 : fLastOffset;
+
+        for (float x = -kSquareSize * 2 + offset; x < w; x += kSquareSize * 2)
+        {
+            for (float y = -kSquareSize + offset; y < h; y += kSquareSize * 2)
+            {
+                beginPath();
+                rect(x, y, kSquareSize, kSquareSize);
+                fillColor(kDark, kDark, kDark);
+                fill();
+            }
+        }
+
+        for (float x = -kSquareSize + offset; x < w; x += kSquareSize * 2)
+        {
+            for (float y = -kSquareSize * 2 + offset; y < h; y += kSquareSize * 2)
+            {
+                beginPath();
+                rect(x, y, kSquareSize, kSquareSize);
+                fillColor(kDark, kDark, kDark);
+                fill();
+            }
+        }
+
+        restore();
+    }
+
     [[nodiscard]] uint32_t getParameterCount() const noexcept final
     {
         return kParametersCount;
@@ -123,7 +187,7 @@ private:
 
     [[nodiscard]] float getInterfaceScaleFactor() const noexcept final
     {
-        return fScaleFactor;
+        return fScaleFactor * 3.2f;
     }
 };
 
@@ -138,8 +202,8 @@ public:
     TestWindow(Application& app)
         : Window(app)
     {
-        // setSize(d_roundToUnsignedInt(1424 * fScaleFactor), d_roundToUnsignedInt(280 * fScaleFactor));
-        // setResizable(true);
+        const double scaleFactor = getScaleFactor();
+        setSize(d_roundToUnsignedInt(1000 * scaleFactor), d_roundToUnsignedInt(750 * scaleFactor));
         setTitle("Test UI");
     }
 
