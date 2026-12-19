@@ -369,7 +369,7 @@ private:
 template<FaustParameterIndex kLeftMeterIndex,
          FaustParameterIndex kRightMeterIndex,
          class R = Reference::Widgets::ThresholdMeter<>,
-         const char kTitle[] = {},
+         const char kTitle[] = kEmptyText,
          FaustParameterIndex kMidSideIndex = kFaustParameterCount>
 class MeterWidget final : public ThresholdMeterBaseWidget<R, LabWidget, kLeftMeterIndex, kRightMeterIndex, kTitle, kMidSideIndex>
 {
@@ -391,7 +391,7 @@ template<FaustParameterIndex kParameterIndex,
          FaustParameterIndex kLeftMeterIndex,
          FaustParameterIndex kRightMeterIndex,
          class R = Reference::Widgets::ThresholdMeter<>,
-         const char kTitle[] = {},
+         const char kTitle[] = kEmptyText,
          FaustParameterIndex kMidSideIndex = kFaustParameterCount>
 class ThresholdMeterWidget final : public ThresholdMeterBaseWidget<R, LabParameterWidget, kLeftMeterIndex, kRightMeterIndex, kTitle, kMidSideIndex>
 {
