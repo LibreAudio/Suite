@@ -63,7 +63,6 @@ namespace Reference {
 
         static constexpr const Color borderColorDark { 0, 0, 0, AlphaIntensivity::other };
         static constexpr const Color borderColorLight { 0xff, 0xff, 0xff, 0.06f };
-        static constexpr const Color borderColorLight〡hovered { 0xff, 0xff, 0xff, 0.15f };
 
         static constexpr const Color transparent { 0.f, 0.f, 0.f, 0.f };
     };
@@ -74,6 +73,7 @@ namespace Reference {
         static constexpr const Color backgroundColor〡disabled = Colors::transparent;
         static constexpr const Color backgroundColor〡hover = Colors::transparent;
         static constexpr const Color borderColor = Colors::transparent;
+        static constexpr const Color borderColor〡hovered = Colors::transparent;
         static constexpr const Color borderHighlightColor = Colors::transparent;
         static constexpr const Color borderShadowColor = Colors::transparent;
         static constexpr const Color color = Colors::transparent;
@@ -299,7 +299,7 @@ namespace Reference {
             struct Box : Zero {
                 static constexpr const Color backgroundColor = Colors::track;
                 static constexpr const Color borderColor = Colors::borderColorLight;
-                static constexpr const Color borderColor〡hovered = Colors::borderColorLight〡hovered;
+                static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
                 static constexpr const uint border = 1;
                 static constexpr const uint borderRadius = 4;
                 static constexpr const float fontSize = CheckBox::fontSize;
@@ -323,7 +323,7 @@ namespace Reference {
             struct Box : Zero {
                 static constexpr const Color backgroundColor = Colors::track;
                 static constexpr const Color borderColor = Colors::borderColorLight;
-                static constexpr const Color borderColor〡hovered = Colors::borderColorLight〡hovered;
+                static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
                 static constexpr const uint border = 1;
                 static constexpr const uint borderRadius = 4;
                 static constexpr const uint margin = ComboBox::padding;
@@ -460,7 +460,7 @@ namespace Reference {
             static constexpr const Color backgroundColor = Colors::track;
             // static constexpr const Color borderColor = Color(0.f, 0.f, 0.f, 0.45f);
             static constexpr const Color borderColor = Colors::borderColorLight;
-            static constexpr const Color borderColor〡hovered = Colors::borderColorLight〡hovered;
+            static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
             static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
             static constexpr const MouseCursor cursor = kMouseCursorUpDown;
             static constexpr const uint border = 1;
@@ -702,6 +702,7 @@ namespace Reference {
         static constexpr const Color backgroundColor〡disabled = Colors::transparent;
         static constexpr const Color backgroundColor〡hover = Colors::transparent;
         static constexpr const Color borderColor = Colors::transparent;
+        static constexpr const Color borderColor〡hovered = Colors::transparent;
         static constexpr const Color borderHighlightColor = Colors::transparent;
         static constexpr const Color borderShadowColor = Colors::transparent;
         static constexpr const Color color = Colors::transparent;
