@@ -49,7 +49,7 @@
 #define LIBREAUDIO_WANT_DRYWET {{1 if meta.drywet == "true" else 0}}
 
 // optional UI graphs (fft analyzer, waveform, etc)
-#ifdef LIBREAUDIO_DESKTOP_UI
+#ifdef LIBREAUDIO_OPENGL_UI
 {% if meta.graph is defined %}
 #define LIBREAUDIO_WANT_GRAPH 1
     {% if meta.graph == "analyzer" %}

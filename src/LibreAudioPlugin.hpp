@@ -68,7 +68,7 @@ protected:
     */
     void initParameter(uint32_t index, Parameter& parameter) final;
 
-  #ifdef LIBREAUDIO_DESKTOP
+  #ifdef LIBREAUDIO_PLUGINS_DESKTOP
    /**
       Initialize the port group @a groupId.
       This function will be called once,
@@ -77,7 +77,7 @@ protected:
     void initPortGroup(uint32_t groupId, PortGroup& portGroup) final;
   #endif
 
-  #ifdef LIBREAUDIO_DESKTOP_UI
+  #ifdef LIBREAUDIO_OPENGL_UI
    /**
       Initialize the state @a index.
       This function will be called once, shortly after the plugin is created.
@@ -102,7 +102,7 @@ protected:
     */
     void setParameterValue(uint32_t index, float value) final;
 
-  #ifdef LIBREAUDIO_DESKTOP_UI
+  #ifdef LIBREAUDIO_OPENGL_UI
    /**
       Change an internal state @a key to @a value.
     */
@@ -163,7 +163,7 @@ private:
     std::atomic<bool> fMuting { false };
 
     FaustDSP* const fMainDSP;
-   #ifdef LIBREAUDIO_DESKTOP
+   #ifdef LIBREAUDIO_PLUGINS_DESKTOP
     LibreAudioProcessor* const fInputDSP;
     LibreAudioProcessor* const fOutputDSP;
    #endif

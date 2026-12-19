@@ -126,23 +126,23 @@ You can change this value if you are 100% sure of the target block size the plug
 
 The default value is `32`.
 
-- `LIBREAUDIO_DESKTOP`
+- `LIBREAUDIO_PLUGINS_ANAGRAM`
+
+Whether to build Anagram specific plugins, OFF by default.
+
+NOTE: turning ON this option will disable desktop plugins and UIs.
+
+- `LIBREAUDIO_PLUGINS_DESKTOP`
 
 Whether to build regular desktop plugins, ON by default.
 
 You can manually turn it off to build only the tests and stuff like that.
 
-- `LIBREAUDIO_DESKTOP_UI`
+- `LIBREAUDIO_OPENGL_UI`
 
 Whether to enable desktop UIs, ON by default.
 
 You can manually turn it off if the plugins are meant to run on headless systems.
-
-- `LIBREAUDIO_PABLITO`
-
-Whether to build Anagram (codenamed "pablito") specific plugins, OFF by default.
-
-NOTE: turning ON this option will disable desktop plugins and UIs.
 
 # Installing
 

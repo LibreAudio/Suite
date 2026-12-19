@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Filipe Coelho <falktx@falktx.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-if(${LIBREAUDIO_PABLITO})
+if(${LIBREAUDIO_PLUGINS_ANAGRAM})
   set(DSP_FILE_PREFIX "pablito/")
 else()
   set(DSP_FILE_PREFIX "")
@@ -140,23 +140,23 @@ endfunction()
 # ---------------------------------------------------------------------------------------------------------------------
 # common definitions between all plugins
 
-if (${LIBREAUDIO_DESKTOP})
+if (${LIBREAUDIO_PLUGINS_DESKTOP})
   las_generate_faust_cpp(common/input)
   las_generate_faust_cpp(common/output)
-  las_generate_resources()
 endif()
 
-if (${LIBREAUDIO_DESKTOP_UI})
+if (${LIBREAUDIO_OPENGL_UI})
   set(dpf__NO_SHARED_RESOURCES TRUE)
   set(dpf__USE_FILE_BROWSER TRUE)
   set(dpf__USE_WEB_VIEW FALSE)
   dpf__add_dgl_opengl(${dpf__NO_SHARED_RESOURCES} ${dpf__USE_FILE_BROWSER} ${dpf__USE_WEB_VIEW})
+  las_generate_resources()
 endif()
 
 # ---------------------------------------------------------------------------------------------------------------------
 # common las-dsp-common
 
-if (${LIBREAUDIO_DESKTOP})
+if (${LIBREAUDIO_PLUGINS_DESKTOP})
   add_library(las-dsp-common STATIC)
 
   set_target_properties(las-dsp-common
@@ -183,7 +183,7 @@ endif()
 # ---------------------------------------------------------------------------------------------------------------------
 # common las-ui
 
-if (${LIBREAUDIO_DESKTOP_UI})
+if (${LIBREAUDIO_OPENGL_UI})
   add_library(las-ui STATIC)
 
   set_target_properties(las-ui
@@ -260,7 +260,7 @@ function(las_add_plugin LABEL)
   endif()
 
   set(EXTRA_COMMON_FILES)
-  if (${LIBREAUDIO_DESKTOP})
+  if (${LIBREAUDIO_PLUGINS_DESKTOP})
     # used for presets, all need to be present before build starts
     list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/compressor-parameters.hpp)
     list(APPEND EXTRA_COMMON_FILES ${CMAKE_CURRENT_BINARY_DIR}/deesser-parameters.hpp)
@@ -278,7 +278,7 @@ function(las_add_plugin LABEL)
     list(APPEND EXTRA_DSP_LIBS las-dsp-common)
   endif()
 
-  if (${LIBREAUDIO_DESKTOP_UI})
+  if (${LIBREAUDIO_PLUGINS_DESKTOP} AND ${LIBREAUDIO_OPENGL_UI})
     dpf_add_plugin(${TARGET}
       TARGETS
         au clap lv2 vst3 jack
@@ -314,6 +314,30 @@ function(las_add_plugin LABEL)
         ${EXTRA_UI_LIBS}
     )
 
+  elseif (${LIBREAUDIO_PLUGINS_DESKTOP})
+    dpf_add_plugin(${TARGET}
+      TARGETS
+        au clap lv2 vst3 jack
+      FILES_COMMON
+        empty.c
+        ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-parameters.hpp
+        ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}/config.h
+        ${EXTRA_COMMON_FILES}
+      FILES_DSP
+        ${DSP_CPP_FILE}
+        ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.cpp
+        ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-dsp.hpp
+      NO_SHARED_RESOURCES
+      USE_FILE_BROWSER
+      ${EXTRA_ARGS}
+    )
+
+    target_link_libraries(${TARGET}-dsp
+      PRIVATE
+        nlohmann_json::nlohmann_json
+        ${EXTRA_DSP_LIBS}
+    )
+
   else()
     dpf_add_plugin(${TARGET}
       TARGETS
@@ -347,9 +371,9 @@ function(las_add_plugin LABEL)
       VERSION_MINOR=${CMAKE_PROJECT_VERSION_MINOR}
       VERSION_PATCH=${CMAKE_PROJECT_VERSION_PATCH}
       $<$<BOOL:${LIBREAUDIO_BLOCK_SIZE}>:LIBREAUDIO_BLOCK_SIZE=${LIBREAUDIO_BLOCK_SIZE}>
-      $<$<BOOL:${LIBREAUDIO_DESKTOP}>:LIBREAUDIO_DESKTOP>
-      $<$<BOOL:${LIBREAUDIO_DESKTOP_UI}>:LIBREAUDIO_DESKTOP_UI>
-      $<$<BOOL:${LIBREAUDIO_PABLITO}>:LIBREAUDIO_PABLITO>
+      $<$<BOOL:${LIBREAUDIO_OPENGL_UI}>:LIBREAUDIO_OPENGL_UI>
+      $<$<BOOL:${LIBREAUDIO_PLUGINS_DESKTOP}>:LIBREAUDIO_PLUGINS_DESKTOP>
+      $<$<BOOL:${LIBREAUDIO_PLUGINS_ANAGRAM}>:LIBREAUDIO_PLUGINS_ANAGRAM>
   )
 
   target_include_directories(${TARGET}
@@ -370,7 +394,7 @@ endfunction()
 # ---------------------------------------------------------------------------------------------------------------------
 # setup all plugins
 
-if(${LIBREAUDIO_DESKTOP} OR ${LIBREAUDIO_PABLITO})
+if(${LIBREAUDIO_PLUGINS_DESKTOP} OR ${LIBREAUDIO_PLUGINS_ANAGRAM})
   file(GLOB
     LIBREAUDIO_PLUGINS
       CONFIGURE_DEPENDS

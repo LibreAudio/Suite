@@ -7,14 +7,16 @@ cmake_minimum_required(VERSION 3.8...3.31)
 project(LibreAudioSuite VERSION 0.0.1)
 
 option(LIBREAUDIO_BLOCK_SIZE "Optimize for a specific block size")
-option(LIBREAUDIO_DESKTOP "Build regular desktop plugins" TRUE)
-option(LIBREAUDIO_DESKTOP_UI "Enable UI for desktop plugins" TRUE)
-option(LIBREAUDIO_PABLITO "Build Anagram-specific plugins" FALSE)
+option(LIBREAUDIO_PLUGINS_ANAGRAM "Build Anagram-specific plugins" FALSE)
+option(LIBREAUDIO_PLUGINS_DESKTOP "Build regular desktop plugins" TRUE)
+option(LIBREAUDIO_OPENGL_UI "Enable OpenGL UI (for desktop plugins and tools)" TRUE)
 
 # deal with conflicting options
-if(${LIBREAUDIO_PABLITO})
-  set(LIBREAUDIO_DESKTOP FALSE)
-  set(LIBREAUDIO_DESKTOP_UI FALSE)
+if(${LIBREAUDIO_PLUGINS_ANAGRAM})
+  set(LIBREAUDIO_PLUGINS_DESKTOP FALSE)
+  set(LIBREAUDIO_OPENGL_UI FALSE)
+elseif(${LIBREAUDIO_PLUGINS_DESKTOP})
+  set(LIBREAUDIO_PLUGINS_ANAGRAM FALSE)
 endif()
 
 set(CMAKE_C_EXTENSIONS ON)

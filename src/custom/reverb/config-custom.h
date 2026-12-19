@@ -4,7 +4,7 @@
 
 #pragma once
 
-#ifdef LIBREAUDIO_PABLITO
+#ifdef LIBREAUDIO_PLUGINS_ANAGRAM
 #define DISTRHO_PLUGIN_ABBREVIATION "REV"
 #define DISTRHO_PLUGIN_LV2_CATEGORY "dg:ReverbBlock, lv2:ReverbPlugin"
 #endif

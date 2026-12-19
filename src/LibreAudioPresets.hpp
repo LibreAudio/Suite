@@ -6,7 +6,7 @@
 
 #include "config.h"
 
-#ifdef LIBREAUDIO_DESKTOP
+#ifdef LIBREAUDIO_PLUGINS_DESKTOP
 #include "compressor-parameters.hpp"
 #include "deesser-parameters.hpp"
 #include "delay-parameters.hpp"
@@ -37,7 +37,7 @@ inline constexpr const std::array<float[0], 0> _kPresetValues = {};
 
 inline constexpr const std::array<FaustParameterIndex, 0> _kIgnoredPresetParameters = {};
 
-#ifdef LIBREAUDIO_DESKTOP
+#ifdef LIBREAUDIO_PLUGINS_DESKTOP
 // --------------------------------------------------------------------------------------------------------------------
 
 namespace compressor {
