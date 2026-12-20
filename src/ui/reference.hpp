@@ -683,6 +683,29 @@ namespace Reference {
             static constexpr const Size<int> shadowSize = { -12, -12 };
             static constexpr const uint shadowFeather = 14;
         };
+
+        template<const Color& kAccentColor = Colors::acc1>
+        struct VUMeter : Zero {
+            static constexpr const Color backgroundColor = Colors::track;
+            static constexpr const Color borderColor = Colors::borderColorLight;
+            static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
+            static constexpr const Color color = kAccentColor;
+            static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
+            static constexpr const uint border = 1;
+            static constexpr const uint borderRadius = 5;
+            static constexpr const uint margin = 4;
+            static constexpr const uint height = Common::rowHeight;
+            struct Arc {
+                static constexpr const Color color = Colors::ink3;
+                static constexpr const uint width = 3;
+                // static constexpr const uint height = 2;
+            };
+            struct Name {
+                static constexpr const Color color = Colors::ink3;
+                static constexpr const float fontSize = 11.f;
+                static constexpr const float letterSpacing = 0.08f;
+            };
+        };
     };
 
     // helpers

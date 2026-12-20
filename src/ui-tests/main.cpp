@@ -5,10 +5,20 @@
 #include "containers/container.hpp"
 #include "containers/root.hpp"
 #include "widgets/number-box.hpp"
+#include "widgets/vu-meter.hpp"
 
 using namespace LibreAudio;
 
+// change this!
+// using WidgetToTest = NumberBoxWidget<kFaustParameterTestFloat>;
+using WidgetToTest = VUMeterWidget<kFaustParameterGainReduction>;
+
 // --------------------------------------------------------------------------------------------------------------------
+
+static constexpr const uint kWindowMargin = (Reference::Window::border + Reference::Window::margin) * 2;
+static constexpr const float kInitialScale = 8.f;
+static constexpr const float kInitialWidth = (kWindowMargin + (WidgetToTest::R::width ?: 60)) * kInitialScale;
+static constexpr const float kInitialHeight = (kWindowMargin + WidgetToTest::R::height) * kInitialScale;
 
 template <class W>
 using TestWrapperWidget = StaticContainerWidget<Reference::Zero, Horizontal, Expanding, W>;
@@ -20,10 +30,10 @@ class TestRootWidget final : public RootBaseWidget,
 {
     static constexpr const uint32_t kButtonCount = kWidgetIdsStart + 4;
 
-    float fParameterValues[kFaustParameterCount];
+    float fParameterValues[kParametersCount];
 
     const std::shared_ptr<LabWidget> w {
-        addWidget<TestWrapperWidget<NumberBoxWidget<kFaustParameterTestFloat>>, Expanding>()
+        addWidget<TestWrapperWidget<WidgetToTest>, Expanding>()
     };
 
 public:
@@ -42,6 +52,12 @@ private:
     void idleCallback() override
     {
         RootBaseWidget::idleCallback();
+
+        fParameterValues[kParametersMainStart + kFaustParameterGainReduction] += kFaustParameters[kFaustParameterGainReduction].step * 10.f;
+
+        if (fParameterValues[kParametersMainStart + kFaustParameterGainReduction] > kFaustParameters[kFaustParameterGainReduction].max)
+            fParameterValues[kParametersMainStart + kFaustParameterGainReduction] = kFaustParameters[kFaustParameterGainReduction].min;
+
         repaint();
     }
 
@@ -64,8 +80,8 @@ private:
         const uint w = getWidth();
         const uint h = getHeight();
 
-        static constexpr const float kLight = 0.2f;
-        static constexpr const float kDark = 0.8f;
+        static constexpr const float kLight = 0.8f;
+        static constexpr const float kDark = 0.2f;
         static constexpr const float kSquareSize = 5;
 
         save();
@@ -99,6 +115,18 @@ private:
                 fill();
             }
         }
+
+        beginPath();
+        rect(0, 0, w, h);
+        fillPaint(boxGradient(0,
+                              0,
+                              w / fScaleFactor,
+                              h / fScaleFactor,
+                              kSquareSize,
+                              kSquareSize,
+                              Color(0.f, 0.f, 0.f, 0.f),
+                              Color(0.f, 0.f, 0.f, 1.f)));
+        fill();
 
         restore();
     }
@@ -187,7 +215,7 @@ private:
 
     [[nodiscard]] float getInterfaceScaleFactor() const noexcept final
     {
-        return fScaleFactor * 3.2f;
+        return std::min(getWidth() / kInitialWidth * kInitialScale, getHeight() / kInitialHeight * kInitialScale);
     }
 };
 
@@ -203,13 +231,9 @@ public:
         : Window(app)
     {
         const double scaleFactor = getScaleFactor();
-        setSize(d_roundToUnsignedInt(1000 * scaleFactor), d_roundToUnsignedInt(750 * scaleFactor));
+        setSize(d_roundToUnsignedInt(kInitialWidth * scaleFactor), d_roundToUnsignedInt(kInitialHeight * scaleFactor));
+        setResizable(true);
         setTitle("Test UI");
-    }
-
-    void onScaleFactorChanged(const double scaleFactor) final
-    {
-        fRootWidget->updateScaleFactor(scaleFactor);
     }
 };
 

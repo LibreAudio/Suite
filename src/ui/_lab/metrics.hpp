@@ -86,6 +86,16 @@ struct LabMetricsHeight {
 };
 
 template<class R, class R2>
+struct LabMetricsSize {
+    const float width;
+    const float height;
+
+    LabMetricsSize(const LabMetrics<R>& m)
+        : width(R2::width * m.s),
+          height(R2::height * m.s) {}
+};
+
+template<class R, class R2>
 struct LabMetricsFontSize {
     const float fontSize;
     const float letterSpacing;

@@ -13,6 +13,7 @@ enum FaustParameterIndex : uint16_t {
     kFaustParameterTestBoolean,
     kFaustParameterTestInteger,
     kFaustParameterTestFloat,
+    kFaustParameterGainReduction,
     kFaustParameterCount
 };
 
@@ -91,6 +92,31 @@ inline constexpr const std::array<LibreAudioParameter, kFaustParameterCount> kFa
         .isInteger = false,
         .isLogarithmic = false,
         .isOutput = false,
+        .isTrigger = false,
+    },
+    // kFaustParameterGainReduction
+    {
+        .bracket = "",
+        .label = "",
+        .shortlabel = "",
+        .name = "Gain Reduct.",
+        .symbol = "GainReduction",
+        .tooltip = "",
+        .unit = "dB",
+        .scalePoints = nullptr,
+        .init = 0.0,
+        .min = -20.0,
+        .max = 3.0,
+        .step = 0.01,
+        .accentcolor = 0,
+        .scalePointCount = 0,
+        .isBoolean = false,
+        .isEasy = false,
+        .isEnumerator = false,
+        .isDynamic = false,
+        .isInteger = false,
+        .isLogarithmic = false,
+        .isOutput = true,
         .isTrigger = false,
     },
 }};

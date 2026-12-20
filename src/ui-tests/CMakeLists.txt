@@ -2,17 +2,17 @@
 # Copyright (C) 2026 Filipe Coelho <falktx@falktx.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-dpf_add_executable(la-ui-test-number-box
+dpf_add_executable(la-ui-test
   NO_SHARED_RESOURCES
   USE_FILE_BROWSER
 )
 
-# target_compile_definitions(la-ui-test-number-box
+# target_compile_definitions(la-ui-test
 #   PRIVATE
 #     LIBREAUDIO_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 # )
 
-target_include_directories(la-ui-test-number-box
+target_include_directories(la-ui-test
   PUBLIC
     .
     ..
@@ -21,13 +21,13 @@ target_include_directories(la-ui-test-number-box
     ${CMAKE_BINARY_DIR}/src
 )
 
-target_link_libraries(la-ui-test-number-box
+target_link_libraries(la-ui-test
   PUBLIC
     las-resources
 )
 
-target_sources(la-ui-test-number-box
+target_sources(la-ui-test
   PUBLIC
-    number-box.cpp
+    main.cpp
     # ${CMAKE_BINARY_DIR}/src/las-resources.h
 )
