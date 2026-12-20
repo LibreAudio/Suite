@@ -150,7 +150,7 @@ inline void initCommonParameterValuesToDefault(float values[kCommonParameterCoun
 
 inline constexpr const LibreAudioParameter _kFallback = {};
 
-inline constexpr const LibreAudioParameter& getParameter(const uint32_t index) noexcept
+[[nodiscard]] inline constexpr const LibreAudioParameter& getParameter(const uint32_t index) noexcept
 {
     return
        #if LIBREAUDIO_WANT_EXTRA_PROCESSOR
@@ -167,14 +167,34 @@ inline constexpr const LibreAudioParameter& getParameter(const uint32_t index) n
         _kFallback;
 }
 
-inline constexpr const char* getParameterSymbol(const uint32_t index) noexcept
+[[nodiscard]] inline constexpr const char* getParameterSymbol(const uint32_t index) noexcept
 {
     return getParameter(index).symbol;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
 
-inline constexpr bool isParameterOutputOrTrigger(const uint32_t index) noexcept
+/*
+template<const LibreAudioParameter& param>
+[[nodiscard]] inline constexpr float invlogscale(const float value) noexcept
+{
+    const float b = std::log(param.max / param.min) / (param.max - param.min);
+    const float a = param.max / std::exp(param.max * b);
+    return std::log(value / a) / b;
+}
+
+template<const LibreAudioParameter& param>
+[[nodiscard]] inline constexpr float getNormalizedValue(const float value) noexcept
+{
+    return value >= param.max ? 1.f
+        : value <= param.min ? 0.f
+        : ((param.isLogarithmic ? invlogscale<param>(value) : value) - param.min) / (param.max - param.min);
+}
+*/
+
+// --------------------------------------------------------------------------------------------------------------------
+
+[[nodiscard]] inline constexpr bool isParameterOutputOrTrigger(const uint32_t index) noexcept
 {
     return isParameterOutputOrTrigger(getParameter(index));
 }
