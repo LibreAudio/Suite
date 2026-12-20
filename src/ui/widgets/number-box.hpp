@@ -41,6 +41,8 @@ class NumberBoxWidget : public LabParameterWidget
     static constexpr const bool kUsingMiddleSplitBar = d_isEqual(kParameter.min, -kParameter.max);
 
 public:
+    using R = Reference::Widgets::NumberBox<kAccentColor>;
+
     explicit NumberBoxWidget(LabWidget* const parent)
         : BaseWidget(parent, kParametersMainStart + kParameterIndex)
     {
@@ -56,8 +58,6 @@ public:
     }
 
 protected:
-    using R = Reference::Widgets::NumberBox<kAccentColor>;
-
     void onNanoDisplay() override
     {
         const NumberBoxMetrics<R> m { this };
@@ -78,9 +78,6 @@ protected:
         roundedRect(0, 0, m.width, m.height, m.borderRadius);
         fillPaint(linearGradient(0, 0, 0, m.margin, R::insetShadingColor, Reference::Colors::transparent));
         fill();
-        strokeColor(R::backgroundColor);
-        strokeWidth(m.border * 0.5f);
-        stroke();
 
         // ------------------------------------------------------------------------------------------------------------
         // border
@@ -89,6 +86,8 @@ protected:
         {
             if ((getState() & kKnobStateDraggingHover) != 0)
                 drawReferenceBorder<R, R::borderColor〡hovered>();
+            else
+                drawReferenceBorder<R, R::borderColor>();
         }
 
         // ------------------------------------------------------------------------------------------------------------
