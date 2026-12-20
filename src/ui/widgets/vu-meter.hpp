@@ -66,7 +66,9 @@ public:
 private:
     [[nodiscard]] static constexpr float getNormalizedValue(const float value) noexcept
     {
-        return linear2exp3((value - kParameter.min) / (kParameter.max - kParameter.min));
+        return kParameter.isLogarithmic
+            ? linear2exp3((value - kParameter.min) / (kParameter.max - kParameter.min))
+            : (value - kParameter.min) / (kParameter.max - kParameter.min);
     }
 
     [[nodiscard]] float getNormalizedValue() const noexcept
@@ -170,6 +172,37 @@ private:
                 std::snprintf(strbuf, sizeof(strbuf), "%c%d ", v < 0.f ? '-' : '+', std::abs(static_cast<int>(v)));
                 v = getNormalizedValue(v);
                 p = pointAt(v, radius, &angle);
+
+                BaseWidget::save();
+                BaseWidget::beginPath();
+                BaseWidget::translate(p.getX(), p.getY());
+                BaseWidget::rotate(angle);
+                BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
+                BaseWidget::text(0, 0, strbuf, nullptr);
+                BaseWidget::restore();
+            }
+        }
+
+        else if constexpr (d_isEqual(kParameter.min, 0.f) && d_isEqual(kParameter.max, 100.f))
+        {
+            char strbuf[24];
+            Point<float> p;
+            float angle;
+
+            BaseWidget::fontFace("regular");
+            BaseWidget::fontSize(m.arc.fontSize);
+            BaseWidget::textLetterSpacing(m.arc.letterSpacing);
+
+            for (int v : { 25, 50, 75 })
+            {
+                const float vf = getNormalizedValue(v);
+                std::snprintf(strbuf, sizeof(strbuf), "%d%%", v);
+                p = pointAt(vf, radius, &angle);
+
+                BaseWidget::beginPath();
+                BaseWidget::moveTo(p);
+                BaseWidget::lineTo(pointAt(vf, radius - m.arc.height));
+                BaseWidget::stroke();
 
                 BaseWidget::save();
                 BaseWidget::beginPath();

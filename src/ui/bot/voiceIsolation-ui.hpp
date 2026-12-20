@@ -10,7 +10,8 @@
 #include "ui/widgets/number-box.hpp"
 #include "ui/widgets/switch-box.hpp"
 #include "ui/widgets/shader.hpp"
-#include "ui/bot/vu-meter.hpp"
+#include "ui/widgets/vu-meter.hpp"
+// #include "ui/bot/vu-meter.hpp"
 
 #include "LibreAudioParameters.hpp"
 
@@ -41,23 +42,25 @@ struct VoiceIsolationGroupReference : Reference::Zero {
 
 // accent colour of a parameter, as set by [accentcolor] in voiceIsolation.dsp
 
-template<FaustParameterIndex id>
-constexpr const Color& accentColor() noexcept
-{
-    constexpr uint accent = kFaustParameters[id].accentcolor;
-    static_assert(accent >= 0 && accent <= 6, "accentcolor must be 1..6");
+// template<FaustParameterIndex id>
+// constexpr const Color& accentColor() noexcept
+// {
+//     constexpr uint accent = kFaustParameters[id].accentcolor;
+//     static_assert(accent >= 0 && accent <= 6, "accentcolor must be 1..6");
+//
+//     if constexpr (accent <= 1) return Reference::Colors::acc1;
+//     else if constexpr (accent == 2) return Reference::Colors::acc2;
+//     else if constexpr (accent == 3) return Reference::Colors::acc3;
+//     else if constexpr (accent == 4) return Reference::Colors::acc4;
+//     else if constexpr (accent == 5) return Reference::Colors::acc5;
+//     else return Reference::Colors::acc6;
+// }
 
-    if constexpr (accent <= 1) return Reference::Colors::acc1;
-    else if constexpr (accent == 2) return Reference::Colors::acc2;
-    else if constexpr (accent == 3) return Reference::Colors::acc3;
-    else if constexpr (accent == 4) return Reference::Colors::acc4;
-    else if constexpr (accent == 5) return Reference::Colors::acc5;
-    else return Reference::Colors::acc6;
-}
+using VoiceIsolationVuMeterWidget = VUMeterWidget<kFaustParameterVad>;
 
-using VoiceIsolationVuMeterWidget = VuMeterWidget<
-    Reference::Height<kBoxHeight, VuMeterReference<accentColor<kFaustParameterThreshold>()>>
->;
+// using VoiceIsolationVuMeterWidget = VuMeterWidget<
+//     Reference::Height<kBoxHeight, VuMeterReference<accentColor<kFaustParameterThreshold>()>>
+// >;
 
 // --------------------------------------------------------------------------------------------------------------------
 // One group's controls: number boxes, which share whatever width the row gives the group, and controls of their own
@@ -105,7 +108,8 @@ public:
 class VoiceIsolationVoiceActivityGroupWidget final : public VoiceIsolationGroupWidget
 {
     const std::array<std::shared_ptr<LabWidget>, 1> widgets {
-        addWidget<VoiceIsolationVuMeterWidget, Expanding>(kFaustParameterVad, kFaustParameterThreshold),
+        // addWidget<VoiceIsolationVuMeterWidget, Expanding>(kFaustParameterVad, kFaustParameterThreshold),
+        addWidget<VoiceIsolationVuMeterWidget, Expanding>(),
     };
 
 public:
