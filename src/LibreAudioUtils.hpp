@@ -10,6 +10,14 @@
 
 #include <cerrno>
 
+#ifndef M_Ef
+#define M_Ef static_cast<float>(M_E)
+#endif
+
+#ifndef M_LN10f
+#define M_LN10f static_cast<float>(M_LN10)
+#endif
+
 #ifndef M_PIf
 #define M_PIf static_cast<float>(M_PI)
 #endif
@@ -19,8 +27,20 @@ START_NAMESPACE_DISTRHO
 // --------------------------------------------------------------------------------------------------------------------
 // define a few useful constants, so we don't need to calculate them on runtime
 
+// exp(1)
+inline constexpr const float kExp1f = M_Ef;
+
+// exp(2)
+inline constexpr const float kExp2f = 7.38905609893065f;
+
+// exp(3)
+inline constexpr const float kExp3f = 20.085536923187668f;
+
 // log(10)
-inline constexpr const float kLog10f = 2.302585092994046f;
+inline constexpr const float kLog10f = M_LN10;
+
+// log(100)
+inline constexpr const float kLog100f = 4.605170185988092f;
 
 // log(1000)
 inline constexpr const float kLog1000f = 6.907755278982137f;
@@ -62,6 +82,52 @@ inline constexpr const float kFreqScale__log = kLog1000f; // std::log(kFreqScale
 [[nodiscard]] inline constexpr float norm2freq(const float norm)
 {
     return kFreqMin * std::pow(kFreqScale, norm);
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// degrees <-> angles related helpers, based on NanoVG code
+
+[[nodiscard]] inline constexpr float deg2rad(const float deg)
+{
+    return deg / 180.f * M_PIf;
+}
+
+[[nodiscard]] inline constexpr float rad2deg(const float rad)
+{
+    return rad / M_PIf * 180.f;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// linear <-> log related helpers (normalized)
+
+[[nodiscard]] inline constexpr float linear2exp1(const float normalized)
+{
+    return std::exp(normalized) / kExp1f;
+}
+
+[[nodiscard]] inline constexpr float linear2exp2(const float normalized)
+{
+    return std::exp(normalized * 2.f) / kExp2f;
+}
+
+[[nodiscard]] inline constexpr float linear2exp3(const float normalized)
+{
+    return std::exp(normalized * 3.f) / kExp3f;
+}
+
+[[nodiscard]] inline constexpr float linear2log10(const float normalized)
+{
+    return std::log(1.f + normalized * 9.f) / kLog10f;
+}
+
+[[nodiscard]] inline constexpr float linear2log100(const float normalized)
+{
+    return std::log(1.f + normalized * 99.f) / kLog100f;
+}
+
+[[nodiscard]] inline constexpr float linear2log1000(const float normalized)
+{
+    return std::log(1.f + normalized * 999.f) / kLog1000f;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
