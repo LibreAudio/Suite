@@ -145,7 +145,7 @@ protected:
             BaseWidget::beginPath();
 
             if constexpr (R::borderRadius != 0 && corner != kCornerNone)
-                BaseWidget::roundedRect(0, 0, w, h, R::borderRadius * fScaleFactor);
+                BaseWidget::roundedRect(0, 0, w, h, d_roundToIntPositive(R::borderRadius * fScaleFactor));
             else
                 BaseWidget::rect(0, 0, w, h);
 
@@ -190,7 +190,7 @@ protected:
             BaseWidget::rect(fx, fy, fw, fh);
 
             if constexpr (R::borderRadius != 0)
-                BaseWidget::roundedRect(0, 0, w, h, r);
+                BaseWidget::roundedRect(0, 0, w, h, d_roundToIntPositive(r));
             else
                 BaseWidget::roundedRect(0, 0, w, h);
 
@@ -219,11 +219,10 @@ protected:
         static_assert(d_isZero(R::borderHighlightColor.alpha) || R::borderRadius != 0,
                       "borderRadius must be != 0 if using border highlight color");
 
-        const float w = BaseWidget::getWidth();
-        const float h = BaseWidget::getHeight();
-
         if constexpr (R::border != 0 && d_isNotZero(borderColor.alpha))
         {
+            const float w = BaseWidget::getWidth();
+            const float h = BaseWidget::getHeight();
             const float border = d_roundToIntPositive(R::border * fScaleFactor);
 
             BaseWidget::beginPath();
@@ -324,8 +323,8 @@ protected:
         const float borderh = border * 0.5f;
         x += borderh;
         y += borderh;
-        w -= borderh;
-        h -= borderh;
+        w -= border;
+        h -= border;
 
         BaseWidget::moveTo(x, y);
         BaseWidget::lineTo(x, y + h);
@@ -337,23 +336,28 @@ protected:
     // mimic nanovg roundedRect() but make it better suited for border lines
     void borderRoundedRect(float x, float y, float w, float h, const float border, const float r)
     {
-        x += border;
-        y += border;
-        w -= border * 0.6666666f;
-        h -= border * 0.6666666f;
+        const float borderh = border * 0.5f;
+        x += borderh;
+        y += borderh;
+        w -= border;
+        h -= border;
+        // x += border;
+        // y += border;
+        // w -= border * 0.6666666f;
+        // h -= border * 0.6666666f;
 
         DISTRHO_SAFE_ASSERT_RETURN(r < w * 0.5f,);
         DISTRHO_SAFE_ASSERT_RETURN(r < h * 0.5f,);
         DISTRHO_SAFE_ASSERT_RETURN(r > border,);
 
         BaseWidget::moveTo(x + r, y);
-        BaseWidget::arcTo(x, y, x, y + h - r, r);
+        BaseWidget::arcTo(x, y, x, y + h - r, r - borderh);
         BaseWidget::lineTo(x, y + h - r);
-        BaseWidget::arcTo(x, y + h, x + r, y + h, r);
+        BaseWidget::arcTo(x, y + h, x + r, y + h, r - borderh);
         BaseWidget::lineTo(x + w - r, y + h);
-        BaseWidget::arcTo(x + w, y + h, x + w, y + h - r, r);
+        BaseWidget::arcTo(x + w, y + h, x + w, y + h - r, r - borderh);
         BaseWidget::lineTo(x + w, y + r);
-        BaseWidget::arcTo(x + w, y, x + w - r, y, r);
+        BaseWidget::arcTo(x + w, y, x + w - r, y, r - borderh);
         BaseWidget::closePath();
     }
 
