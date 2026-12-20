@@ -102,17 +102,17 @@ inline constexpr const float kFreqScale__log = kLog1000f; // std::log(kFreqScale
 
 [[nodiscard]] inline constexpr float linear2exp1(const float normalized)
 {
-    return std::exp(normalized) / kExp1f;
+    return (std::exp(normalized) - 1.f) / (kExp1f - 1.f);
 }
 
 [[nodiscard]] inline constexpr float linear2exp2(const float normalized)
 {
-    return std::exp(normalized * 2.f) / kExp2f;
+    return (std::exp(normalized * 2.f) - 1.f) / (kExp2f - 1.f);
 }
 
 [[nodiscard]] inline constexpr float linear2exp3(const float normalized)
 {
-    return std::exp(normalized * 3.f) / kExp3f;
+    return (std::exp(normalized * 3.f) - 1.f) / (kExp3f - 1.f);
 }
 
 [[nodiscard]] inline constexpr float linear2log10(const float normalized)
