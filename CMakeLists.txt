@@ -68,7 +68,7 @@ add_compile_definitions(DGL_NAMESPACE=LibreAudioSuiteDGL)
 
 # configure nanovg
 add_compile_definitions(DGL_USE_NANOVG_FBO)
-add_compile_definitions(NVG_FONT_TEXTURE_FLAGS=NVG_IMAGE_NEAREST)
+# add_compile_definitions(NVG_FONT_TEXTURE_FLAGS=NVG_IMAGE_NEAREST)
 
 # configure extra warnings
 add_compile_options(-Wall)
