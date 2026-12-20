@@ -10,6 +10,7 @@
 #include "../reference.hpp"
 
 #include "LibreAudioParameters.hpp"
+#include "LibreAudioUtils.hpp"
 
 #include <functional>
 
@@ -21,14 +22,30 @@ template<class R>
 struct VUMeterMetrics : LabMetrics<R> {
     using LabMetrics<R>::LabMetrics;
 
-    const LabMetricsWidth<R, typename R::Arc> arc { *this };
+    const LabMetricsSize<R, typename R::Arc> arc { *this };
     const LabMetricsFontSize<R, typename R::Name> name { *this };
 };
 
 // --------------------------------------------------------------------------------------------------------------------
 
 template<FaustParameterIndex kParameterIndex>
-class VUMeterWidget : public LabReferenceWidget<Reference::Widgets::VUMeter<>>
+static constexpr const Color& accentColor() noexcept
+{
+    switch (kFaustParameters[kParameterIndex].accentcolor)
+    {
+    case 0: return Reference::Colors::acc1;
+    case 1: return Reference::Colors::acc2;
+    case 2: return Reference::Colors::acc3;
+    case 3: return Reference::Colors::acc4;
+    case 4: return Reference::Colors::acc5;
+    case 5: return Reference::Colors::acc6;
+    }
+
+    return Reference::Colors::acc1;
+}
+
+template<FaustParameterIndex kParameterIndex, const Color& kAccentColor = accentColor<kParameterIndex>()>
+class VUMeterWidget : public LabReferenceWidget<Reference::Widgets::VUMeter<kAccentColor>>
 {
     static constexpr const LibreAudioParameter kParameter = kFaustParameters[kParameterIndex];
     static_assert(kParameter.isOutput, "vu-meter parameter must be output");
@@ -37,7 +54,7 @@ class VUMeterWidget : public LabReferenceWidget<Reference::Widgets::VUMeter<>>
     static constexpr const float kArcAngleRad = deg2rad(30.f);
 
 public:
-    using R = Reference::Widgets::VUMeter<>;
+    using R = Reference::Widgets::VUMeter<kAccentColor>;
     using BaseWidget = LabReferenceWidget<R>;
 
     explicit VUMeterWidget(LabWidget* const parent)
@@ -54,8 +71,8 @@ private:
 
     [[nodiscard]] float getNormalizedValue() const noexcept
     {
-        const float value = fInterface->getParameterValue(kParametersMainStart + kParameterIndex);
-        return ::getNormalizedValue<kParameter>(value);
+        const float value = this->fInterface->getParameterValue(kParametersMainStart + kParameterIndex);
+        return getNormalizedValue(value);
     }
 
     void onNanoDisplay() final
@@ -81,30 +98,30 @@ private:
         // arc
 
         // same color for entire arc, ticks and font
-        fillColor(R::Arc::color);
-        strokeColor(R::Arc::color);
+        BaseWidget::fillColor(R::Arc::color);
+        BaseWidget::strokeColor(R::Arc::color);
 
         // main arc, square-shaped
-        beginPath();
-        arc(cx, cy, radius, degToRad(-120.f) + extraRad, degToRad(-60.f) - extraRad, CW);
-        lineCap(SQUARE);
-        strokeWidth(1.5f * m.s);
-        stroke();
+        BaseWidget::beginPath();
+        BaseWidget::arc(cx, cy, radius, deg2rad(-120.f) + extraRad, deg2rad(-60.f) - extraRad, BaseWidget::CW);
+        BaseWidget::lineCap(BaseWidget::SQUARE);
+        BaseWidget::strokeWidth(1.5f * m.arc.width);
+        BaseWidget::stroke();
 
-        // everything else is rounded, minimum stroke width
-        lineCap(ROUND);
-        strokeWidth(m.s);
+        // everything else is rounded
+        BaseWidget::lineCap(BaseWidget::ROUND);
+        BaseWidget::strokeWidth(m.arc.width);
 
         // side ticks
-        beginPath();
-        moveTo(pointAt(0.f, radius - m.arc.width));
-        lineTo(pointAt(0.f, radius));
-        stroke();
+        BaseWidget::beginPath();
+        BaseWidget::moveTo(pointAt(0.f, radius - m.arc.height));
+        BaseWidget::lineTo(pointAt(0.f, radius));
+        BaseWidget::stroke();
 
-        beginPath();
-        moveTo(pointAt(1.f, radius));
-        lineTo(pointAt(1.f, radius - m.arc.width));
-        stroke();
+        BaseWidget::beginPath();
+        BaseWidget::moveTo(pointAt(1.f, radius));
+        BaseWidget::lineTo(pointAt(1.f, radius - m.arc.height));
+        BaseWidget::stroke();
 
         // only support known ticks
         if constexpr (d_isEqual(kParameter.min, -20.f) && d_isEqual(kParameter.max, 3.f))
@@ -112,18 +129,18 @@ private:
             for (float v : { -10.f, -7.f, -5.f, -3.f, -2.f, -1.f, 1.f, 2.f })
             {
                 v = getNormalizedValue(v);
-                beginPath();
-                moveTo(pointAt(v, radius));
-                lineTo(pointAt(v, radius - m.arc.width));
-                stroke();
+                BaseWidget::beginPath();
+                BaseWidget::moveTo(pointAt(v, radius));
+                BaseWidget::lineTo(pointAt(v, radius - m.arc.height));
+                BaseWidget::stroke();
             }
 
             // bigger tick for 0
             const float v = getNormalizedValue(0.f);
-            beginPath();
-            moveTo(pointAt(v, radius));
-            lineTo(pointAt(v, radius - m.arc.width * 2.f));
-            stroke();
+            BaseWidget::beginPath();
+            BaseWidget::moveTo(pointAt(v, radius));
+            BaseWidget::lineTo(pointAt(v, radius - m.arc.height * 2.f));
+            BaseWidget::stroke();
         }
 
         // ------------------------------------------------------------------------------------------------------------
@@ -131,12 +148,12 @@ private:
 
         Rectangle<float> bounds;
 
-        beginPath();
-        fontFace("regular");
-        fontSize(m.name.fontSize);
-        textLetterSpacing(m.name.letterSpacing);
-        textAlign(ALIGN_CENTER | ALIGN_BOTTOM);
-        textBounds(halfwidth, m.height - margin, kParameter.name, nullptr, bounds);
+        BaseWidget::beginPath();
+        BaseWidget::fontFace("regular");
+        BaseWidget::fontSize(m.name.fontSize);
+        BaseWidget::textLetterSpacing(m.name.letterSpacing);
+        BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
+        BaseWidget::textBounds(halfwidth, m.height - margin, kParameter.name, nullptr, bounds);
 
         // ------------------------------------------------------------------------------------------------------------
         // needle
@@ -144,20 +161,20 @@ private:
         {
             const float normalizedValue = getNormalizedValue();
 
-            beginPath();
-            moveTo(pointAt(normalizedValue, radius - bounds.getY() + bounds.getHeight()));
-            lineTo(pointAt(normalizedValue, radius + m.arc.width));
-            strokeColor(R::color);
-            strokeWidth(m.s);
-            stroke();
+            BaseWidget::beginPath();
+            BaseWidget::moveTo(pointAt(normalizedValue, radius - bounds.getY() + bounds.getHeight()));
+            BaseWidget::lineTo(pointAt(normalizedValue, radius + m.arc.height));
+            BaseWidget::strokeColor(R::color);
+            BaseWidget::strokeWidth(m.arc.width);
+            BaseWidget::stroke();
         }
 
         // ------------------------------------------------------------------------------------------------------------
         // name
 
-        beginPath();
-        fillColor(R::Name::color);
-        text(halfwidth, m.height - margin, kParameter.name, nullptr);
+        BaseWidget::beginPath();
+        BaseWidget::fillColor(R::Name::color);
+        BaseWidget::text(halfwidth, m.height - margin, kParameter.name, nullptr);
     }
 };
 

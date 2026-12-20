@@ -6,12 +6,11 @@
 #include "_lab/base.hpp"
 #include "_lab/button.hpp"
 #include "bot/signet.hpp"
-#include "bot/vu-meter.hpp"
 // #include "containers/container.hpp"
 #include "containers/root.hpp"
 #include "widgets/number-box.hpp"
 #include "widgets/plugin-name.hpp"
-// #include "reference.hpp"
+#include "widgets/vu-meter.hpp"
 
 #include "reverb-parameters.hpp"
 
@@ -167,13 +166,13 @@ public:
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterDeess_amount>>());
         fWidgets.emplace_back(addSpacer());
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterMacro_tone>>());
-        fWidgets.emplace_back(addWidget<VuMeterWidget<VuMeterReference<Reference::Colors::acc1>>>(kFaustParameterDeess_meter));
+        fWidgets.emplace_back(addWidget<VUMeterWidget<kFaustParameterDeess_meter>>());
         fWidgets.emplace_back(addSpacer());
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterMacro_diffusion>>());
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterDuck_amount>>());
         fWidgets.emplace_back(addSpacer());
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterMacro_modulation>>());
-        fWidgets.emplace_back(addWidget<VuMeterWidget<VuMeterReference<Reference::Colors::acc2>>>(kFaustParameterDuck_meter));
+        fWidgets.emplace_back(addWidget<VUMeterWidget<kFaustParameterDuck_meter>>());
         fWidgets.emplace_back(addSpacer());
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterEr_tail>>());
         fWidgets.emplace_back(addWidget<NumberBoxWidget<kFaustParameterLowcut>>());

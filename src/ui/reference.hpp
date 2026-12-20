@@ -460,12 +460,10 @@ namespace Reference {
            #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
             static constexpr const Color backgroundColor = Color(Colors::track, 0.9f);
             static constexpr const Color borderShadowColor { 0, 0, 0, 0.12f };
-            static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
             static constexpr const Color shadowColor { kAccentColor, 0.6f };
             static constexpr const Point<int> shadowOffset = { 0, 0 };
             static constexpr const Size<int> shadowSize = { 0, 0 };
             static constexpr const uint shadowFeather = 14;
-            static constexpr const MouseCursor cursor = kMouseCursorUpDown;
             static constexpr const uint border = 2;
             static constexpr const uint borderRadius = 10;
             static constexpr const uint margin = 8;
@@ -473,16 +471,16 @@ namespace Reference {
             static constexpr const uint height = 130;
            #else
             static constexpr const Color backgroundColor = Colors::track;
-            // static constexpr const Color borderColor = Color(0.f, 0.f, 0.f, 0.45f);
-            static constexpr const Color borderColor = Colors::borderColorLight;
-            static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
-            static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
-            static constexpr const MouseCursor cursor = kMouseCursorUpDown;
             static constexpr const uint border = 1;
             static constexpr const uint borderRadius = 5;
             static constexpr const uint margin = 4;
             static constexpr const uint height = Common::rowHeight;
            #endif
+            // static constexpr const Color borderColor = Color(0.f, 0.f, 0.f, 0.45f);
+            static constexpr const Color borderColor = Colors::borderColorLight;
+            static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
+            static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
+            static constexpr const MouseCursor cursor = kMouseCursorUpDown;
             struct Name {
                 static constexpr const Color color = Colors::ink3;
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
@@ -686,23 +684,47 @@ namespace Reference {
 
         template<const Color& kAccentColor = Colors::acc1>
         struct VUMeter : Zero {
+           #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+            static constexpr const Color backgroundColor = Color(Colors::track, 0.9f);
+            static constexpr const Color borderShadowColor { 0, 0, 0, 0.12f };
+            static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
+            static constexpr const Color shadowColor { kAccentColor, 0.6f };
+            static constexpr const Point<int> shadowOffset = { 0, 0 };
+            static constexpr const Size<int> shadowSize = { 0, 0 };
+            static constexpr const uint shadowFeather = 14;
+            static constexpr const uint border = 2;
+            static constexpr const uint borderRadius = 10;
+            static constexpr const uint margin = 8;
+            static constexpr const uint width = 185;
+            static constexpr const uint height = 130;
+           #else
             static constexpr const Color backgroundColor = Colors::track;
-            static constexpr const Color borderColor = Colors::borderColorLight;
             static constexpr const Color borderColor〡hovered { kAccentColor, 0.15f };
-            static constexpr const Color color = kAccentColor;
             static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
             static constexpr const uint border = 1;
             static constexpr const uint borderRadius = 5;
             static constexpr const uint margin = 4;
             static constexpr const uint height = Common::rowHeight;
+           #endif
+            static constexpr const Color borderColor = Colors::borderColorLight;
+            static constexpr const Color color = kAccentColor;
             struct Arc {
                 static constexpr const Color color = Colors::ink3;
+               #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
                 static constexpr const uint width = 3;
-                // static constexpr const uint height = 2;
+                static constexpr const uint height = 14;
+               #else
+                static constexpr const uint width = 1;
+                static constexpr const uint height = 3;
+               #endif
             };
             struct Name {
                 static constexpr const Color color = Colors::ink3;
+               #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+                static constexpr const float fontSize = 34.f;
+               #else
                 static constexpr const float fontSize = 11.f;
+               #endif
                 static constexpr const float letterSpacing = 0.08f;
             };
         };
