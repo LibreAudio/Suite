@@ -105,4 +105,18 @@ struct LabMetricsFontSize {
           letterSpacing(R2::fontSize * R2::letterSpacing) {}
 };
 
+template<class R, class R2>
+struct LabMetricsFontAndSize {
+    const float width;
+    const float height;
+    const float fontSize;
+    const float letterSpacing;
+
+    LabMetricsFontAndSize(const LabMetrics<R>& m)
+        : width(R2::width * m.s),
+          height(R2::height * m.s),
+          fontSize(R2::fontSize * m.s),
+          letterSpacing(R2::fontSize * R2::letterSpacing) {}
+};
+
 // --------------------------------------------------------------------------------------------------------------------

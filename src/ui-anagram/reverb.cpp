@@ -254,6 +254,7 @@ private:
 // --------------------------------------------------------------------------------------------------------------------
 
 class AnagramWindow : public Window,
+                      private IdleCallback,
                       private LabUIWidgetInterface
 {
     double fScaleFactor = getScaleFactor();
@@ -264,6 +265,8 @@ public:
     AnagramWindow(Application& app)
         : Window(app)
     {
+        initCommonParameterValuesToDefault(fParameterValues);
+
         for (uint32_t i = 0; i < kFaustParameterCount; ++i)
             fParameterValues[kParametersMainStart + i] = kFaustParameters[i].init;
 
@@ -273,9 +276,25 @@ public:
         setSize(d_roundToUnsignedInt(1424 * fScaleFactor), d_roundToUnsignedInt(280 * fScaleFactor));
         // setResizable(true);
         setTitle("Anagram Test UI");
+
+        addIdleCallback(this);
     }
 
-protected:
+private:
+    float fParameterValues[kParametersCount];
+
+    void idleCallback() override
+    {
+        fParameterValues[kParametersMainStart + kFaustParameterDeess_meter] += 0.1f;
+        fParameterValues[kParametersMainStart + kFaustParameterDuck_meter] += 0.1f;
+
+        if (fParameterValues[kParametersMainStart + kFaustParameterDeess_meter] > kFaustParameters[kFaustParameterDeess_meter].max)
+            fParameterValues[kParametersMainStart + kFaustParameterDeess_meter] = kFaustParameters[kFaustParameterDeess_meter].min;
+
+        if (fParameterValues[kParametersMainStart + kFaustParameterDuck_meter] > kFaustParameters[kFaustParameterDuck_meter].max)
+            fParameterValues[kParametersMainStart + kFaustParameterDuck_meter] = kFaustParameters[kFaustParameterDuck_meter].min;
+    }
+
     [[nodiscard]] uint32_t getParameterCount() const noexcept
     {
         return kParametersCount;
@@ -362,9 +381,6 @@ protected:
     {
         return fScaleFactor;
     }
-
-private:
-    float fParameterValues[kFaustParameterCount];
 
     void onScaleFactorChanged(const double scaleFactor) final
     {

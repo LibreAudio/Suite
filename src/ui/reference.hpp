@@ -713,10 +713,13 @@ namespace Reference {
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
                 static constexpr const uint width = 3;
                 static constexpr const uint height = 14;
+                static constexpr const float fontSize = 16.f;
                #else
                 static constexpr const uint width = 1;
                 static constexpr const uint height = 3;
+                static constexpr const float fontSize = 6.f;
                #endif
+                static constexpr const float letterSpacing = 0.f;
             };
             struct Name {
                 static constexpr const Color color = Colors::ink3;

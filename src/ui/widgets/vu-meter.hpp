@@ -22,7 +22,7 @@ template<class R>
 struct VUMeterMetrics : LabMetrics<R> {
     using LabMetrics<R>::LabMetrics;
 
-    const LabMetricsSize<R, typename R::Arc> arc { *this };
+    const LabMetricsFontAndSize<R, typename R::Arc> arc { *this };
     const LabMetricsFontSize<R, typename R::Name> name { *this };
 };
 
@@ -89,8 +89,12 @@ private:
         const float cy = m.width;
         const float extraRad = ((m.width / m.height) / (100.f / R::height) - 1.f) * 0.1f;
 
-        const std::function<Point<float>(float, float)> pointAt = [=](const float value, const float r) {
+        // std::function<Point<float>(float, float, float*)>
+        const auto pointAt = [=](const float value, const float r, float* anglePtr = nullptr)
+        {
             const float angle = -kArcAngleRad + extraRad + value * ((kArcAngleRad - value * extraRad) * 2);
+            if (anglePtr != nullptr)
+                *anglePtr = angle;
             return Point<float>(cx + std::sin(angle) * r, cy - std::cos(angle) * r);
         };
 
@@ -126,21 +130,55 @@ private:
         // only support known ticks
         if constexpr (d_isEqual(kParameter.min, -20.f) && d_isEqual(kParameter.max, 3.f))
         {
+            char strbuf[24];
+            Point<float> p;
+            float angle;
+
             for (float v : { -10.f, -7.f, -5.f, -3.f, -2.f, -1.f, 1.f, 2.f })
             {
                 v = getNormalizedValue(v);
+
                 BaseWidget::beginPath();
-                BaseWidget::moveTo(pointAt(v, radius));
+                BaseWidget::moveTo(pointAt(v, radius, &angle));
                 BaseWidget::lineTo(pointAt(v, radius - m.arc.height));
                 BaseWidget::stroke();
             }
 
             // bigger tick for 0
-            const float v = getNormalizedValue(0.f);
+            const float v0 = getNormalizedValue(0.f);
+            p = pointAt(v0, radius, &angle);
             BaseWidget::beginPath();
-            BaseWidget::moveTo(pointAt(v, radius));
-            BaseWidget::lineTo(pointAt(v, radius - m.arc.height * 2.f));
+            BaseWidget::moveTo(pointAt(v0, radius));
+            BaseWidget::lineTo(pointAt(v0, radius - m.arc.height * 2.f));
             BaseWidget::stroke();
+
+            // tick-value labels
+            BaseWidget::fontFace("regular");
+            BaseWidget::fontSize(m.arc.fontSize);
+            BaseWidget::textLetterSpacing(m.arc.letterSpacing);
+
+            BaseWidget::save();
+            BaseWidget::beginPath();
+            BaseWidget::translate(p.getX(), p.getY());
+            BaseWidget::rotate(angle);
+            BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
+            BaseWidget::text(0, 0, "0", nullptr);
+            BaseWidget::restore();
+
+            for (float v : { -10.f, -5.f, -2.f, 2.f })
+            {
+                std::snprintf(strbuf, sizeof(strbuf), "%c%d ", v < 0.f ? '-' : '+', std::abs(static_cast<int>(v)));
+                v = getNormalizedValue(v);
+                p = pointAt(v, radius, &angle);
+
+                BaseWidget::save();
+                BaseWidget::beginPath();
+                BaseWidget::translate(p.getX(), p.getY());
+                BaseWidget::rotate(angle);
+                BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
+                BaseWidget::text(0, 0, strbuf, nullptr);
+                BaseWidget::restore();
+            }
         }
 
         // ------------------------------------------------------------------------------------------------------------
@@ -163,7 +201,7 @@ private:
 
             BaseWidget::beginPath();
             BaseWidget::moveTo(pointAt(normalizedValue, radius - bounds.getY() + bounds.getHeight()));
-            BaseWidget::lineTo(pointAt(normalizedValue, radius + m.arc.height));
+            BaseWidget::lineTo(pointAt(normalizedValue, radius + margin * 0.5f));
             BaseWidget::strokeColor(R::color);
             BaseWidget::strokeWidth(m.arc.width);
             BaseWidget::stroke();
