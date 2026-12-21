@@ -69,7 +69,7 @@ inline constexpr const std::array<LibreAudioParameter, kFaustParameterCount> kFa
         .isEasy = {{ 'true' if w.meta.easy is defined else 'false' }},
         .isEnumerator = {{ 'true' if w.style in ["menu", "radio"] else 'false' }},
         .isDynamic = {{ 'true' if w.meta.requires is defined else 'false' }},
-        .isInteger = {{ 'true' if w.type in ["button", "checkbox"] or w.meta.boolean is defined or w.meta.integer is defined else 'false' }},
+        .isInteger = {{ 'true' if w.type in ["button", "checkbox"] or w.meta.boolean is defined or w.meta.integer is defined or w.step == 1.0 else 'false' }},
         .isLogarithmic = {{ 'true'  if w.scale == "log" else 'false' }},
         .isOutput = {{ 'true' if w in passive else 'false' }},
         .isTrigger = {{ 'true' if w.type == "button" or w.meta.trigger is defined else 'false' }},
