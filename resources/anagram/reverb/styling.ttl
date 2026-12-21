@@ -187,10 +187,6 @@
                 a dgcs:Image ;
                 dgcs:path <artwork/param-duck_meter-bg.png> ;
             ] ;
-            dgcs:backgroundScenes [
-                a dgcs:Image ;
-                dgcs:path <artwork/param-duck_meter-bg-scenes.png> ;
-            ] ;
             dgcs:control [
                 a dgcs:Image ;
                 dgcs:path <artwork/param-duck_meter-control.png> ;

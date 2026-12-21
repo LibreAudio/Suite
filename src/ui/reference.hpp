@@ -467,7 +467,7 @@ namespace Reference {
             static constexpr const uint border = 2;
             static constexpr const uint borderRadius = 10;
             static constexpr const uint margin = 8;
-            static constexpr const uint width = 185;
+            static constexpr const uint width = 171;
             static constexpr const uint height = 130;
            #else
             static constexpr const Color backgroundColor = Colors::track;
@@ -484,7 +484,7 @@ namespace Reference {
             struct Name {
                 static constexpr const Color color = Colors::ink3;
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-                static constexpr const float fontSize = 34.f;
+                static constexpr const float fontSize = 33.f;
                 static constexpr const float letterSpacing = 0.02f;
                #else
                 static constexpr const float fontSize = 11.f;
@@ -695,7 +695,7 @@ namespace Reference {
             static constexpr const uint border = 2;
             static constexpr const uint borderRadius = 10;
             static constexpr const uint margin = 6;
-            static constexpr const uint width = 185;
+            static constexpr const uint width = 171;
             static constexpr const uint height = 130;
            #else
             static constexpr const Color backgroundColor = Colors::track;
@@ -724,7 +724,7 @@ namespace Reference {
             struct Name {
                 static constexpr const Color color = Colors::ink3;
                #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-                static constexpr const float fontSize = 34.f;
+                static constexpr const float fontSize = 33.f;
                #else
                 static constexpr const float fontSize = 11.f;
                #endif
