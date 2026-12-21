@@ -694,7 +694,7 @@ namespace Reference {
             static constexpr const uint shadowFeather = 14;
             static constexpr const uint border = 2;
             static constexpr const uint borderRadius = 10;
-            static constexpr const uint margin = 8;
+            static constexpr const uint margin = 6;
             static constexpr const uint width = 185;
             static constexpr const uint height = 130;
            #else
@@ -703,7 +703,7 @@ namespace Reference {
             static constexpr const Color insetShadingColor = Color(0.f, 0.f, 0.f, 0.55f);
             static constexpr const uint border = 1;
             static constexpr const uint borderRadius = 5;
-            static constexpr const uint margin = 4;
+            static constexpr const uint margin = 2;
             static constexpr const uint height = Common::rowHeight;
            #endif
             static constexpr const Color borderColor = Colors::borderColorLight;

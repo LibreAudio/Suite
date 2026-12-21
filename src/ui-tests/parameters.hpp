@@ -115,7 +115,7 @@ inline constexpr const std::array<LibreAudioParameter, kFaustParameterCount> kFa
         .isEnumerator = false,
         .isDynamic = false,
         .isInteger = false,
-        .isLogarithmic = false,
+        .isLogarithmic = true,
         .isOutput = true,
         .isTrigger = false,
     },

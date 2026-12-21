@@ -67,7 +67,7 @@ private:
     [[nodiscard]] static constexpr float getNormalizedValue(const float value) noexcept
     {
         return kParameter.isLogarithmic
-            ? linear2exp3((value - kParameter.min) / (kParameter.max - kParameter.min))
+            ? linear2exp2((value - kParameter.min) / (kParameter.max - kParameter.min))
             : (value - kParameter.min) / (kParameter.max - kParameter.min);
     }
 
@@ -84,11 +84,15 @@ private:
         const VUMeterMetrics<R> m { this };
 
         const float halfwidth = m.width * 0.5f;
-        const float margin = m.border + m.margin;
-        const float radius = m.width - margin * 2;
+        const float margin = m.border + m.margin * 2;
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        const float radius = m.width - margin * 2 - m.arc.fontSize;
+        #else
+        const float radius = m.width - margin * 2 - m.arc.fontSize * 1.5f;
+       #endif
 
         const float cx = halfwidth;
-        const float cy = m.width;
+        const float cy = radius + margin * 2;
         const float extraRad = ((m.width / m.height) / (100.f / R::height) - 1.f) * 0.1f;
 
         // std::function<Point<float>(float, float, float*)>
@@ -109,7 +113,11 @@ private:
 
         // main arc, square-shaped
         BaseWidget::beginPath();
+        BaseWidget::moveTo(pointAt(0.f, radius - m.arc.height * 0.75f));
+        BaseWidget::lineTo(pointAt(0.f, radius));
         BaseWidget::arc(cx, cy, radius, deg2rad(-120.f) + extraRad, deg2rad(-60.f) - extraRad, BaseWidget::CW);
+        BaseWidget::moveTo(pointAt(1.f, radius));
+        BaseWidget::lineTo(pointAt(1.f, radius - m.arc.height * 0.75f));
         BaseWidget::lineCap(BaseWidget::SQUARE);
         BaseWidget::strokeWidth(1.5f * m.arc.width);
         BaseWidget::stroke();
@@ -118,25 +126,13 @@ private:
         BaseWidget::lineCap(BaseWidget::ROUND);
         BaseWidget::strokeWidth(m.arc.width);
 
-        // side ticks
-        BaseWidget::beginPath();
-        BaseWidget::moveTo(pointAt(0.f, radius - m.arc.height));
-        BaseWidget::lineTo(pointAt(0.f, radius));
-        BaseWidget::stroke();
-
-        BaseWidget::beginPath();
-        BaseWidget::moveTo(pointAt(1.f, radius));
-        BaseWidget::lineTo(pointAt(1.f, radius - m.arc.height));
-        BaseWidget::stroke();
-
         // only support known ticks
         if constexpr (d_isEqual(kParameter.min, -20.f) && d_isEqual(kParameter.max, 3.f))
         {
             char strbuf[24];
-            Point<float> p;
             float angle;
 
-            for (float v : { -10.f, -7.f, -5.f, -3.f, -2.f, -1.f, 1.f, 2.f })
+            for (float v : {  -9.f,  -3.f, })
             {
                 v = getNormalizedValue(v);
 
@@ -148,7 +144,6 @@ private:
 
             // bigger tick for 0
             const float v0 = getNormalizedValue(0.f);
-            p = pointAt(v0, radius, &angle);
             BaseWidget::beginPath();
             BaseWidget::moveTo(pointAt(v0, radius));
             BaseWidget::lineTo(pointAt(v0, radius - m.arc.height * 2.f));
@@ -161,21 +156,24 @@ private:
 
             BaseWidget::save();
             BaseWidget::beginPath();
-            BaseWidget::translate(p.getX(), p.getY());
+            BaseWidget::translate(pointAt(v0, radius + m.border, &angle));
             BaseWidget::rotate(angle);
             BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
             BaseWidget::text(0, 0, "0", nullptr);
             BaseWidget::restore();
 
-            for (float v : { -10.f, -5.f, -2.f, 2.f })
+            for (float v : { -20.f, -9.f, -3.f, 3.f })
             {
-                std::snprintf(strbuf, sizeof(strbuf), "%c%d ", v < 0.f ? '-' : '+', std::abs(static_cast<int>(v)));
+                if (v < 0.f)
+                    std::snprintf(strbuf, sizeof(strbuf), "%d ", static_cast<int>(v));
+                else
+                    std::snprintf(strbuf, sizeof(strbuf), "+%d", static_cast<int>(v));
+
                 v = getNormalizedValue(v);
-                p = pointAt(v, radius, &angle);
 
                 BaseWidget::save();
                 BaseWidget::beginPath();
-                BaseWidget::translate(p.getX(), p.getY());
+                BaseWidget::translate(pointAt(v, radius + m.border, &angle));
                 BaseWidget::rotate(angle);
                 BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
                 BaseWidget::text(0, 0, strbuf, nullptr);
@@ -189,24 +187,25 @@ private:
             Point<float> p;
             float angle;
 
+            // ticks with labels
             BaseWidget::fontFace("regular");
             BaseWidget::fontSize(m.arc.fontSize);
             BaseWidget::textLetterSpacing(m.arc.letterSpacing);
 
-            for (int v : { 25, 50, 75 })
+            for (float v : { 0.f, 50.f, 100.f })
             {
-                const float vf = getNormalizedValue(v);
-                std::snprintf(strbuf, sizeof(strbuf), "%d%%", v);
-                p = pointAt(vf, radius, &angle);
+                std::snprintf(strbuf, sizeof(strbuf), "%.0f%%", v);
+                v = getNormalizedValue(v);
+                p = pointAt(v, radius, &angle);
 
                 BaseWidget::beginPath();
                 BaseWidget::moveTo(p);
-                BaseWidget::lineTo(pointAt(vf, radius - m.arc.height));
+                BaseWidget::lineTo(pointAt(v, radius - m.arc.height));
                 BaseWidget::stroke();
 
                 BaseWidget::save();
                 BaseWidget::beginPath();
-                BaseWidget::translate(p.getX(), p.getY());
+                BaseWidget::translate(p);
                 BaseWidget::rotate(angle);
                 BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
                 BaseWidget::text(0, 0, strbuf, nullptr);
@@ -219,23 +218,34 @@ private:
 
         Rectangle<float> bounds;
 
-        BaseWidget::beginPath();
-        BaseWidget::fontFace("regular");
-        BaseWidget::fontSize(m.name.fontSize);
-        BaseWidget::textLetterSpacing(m.name.letterSpacing);
-        BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
-        BaseWidget::textBounds(halfwidth, m.height - margin, kParameter.name, nullptr, bounds);
+        if constexpr (d_isNotZero(R::Name::color.alpha))
+        {
+            BaseWidget::beginPath();
+            BaseWidget::fontFace("regular");
+            BaseWidget::fontSize(m.name.fontSize);
+            BaseWidget::textLetterSpacing(m.name.letterSpacing);
+            BaseWidget::textAlign(BaseWidget::ALIGN_CENTER | BaseWidget::ALIGN_BOTTOM);
+            BaseWidget::textBounds(halfwidth, m.height - margin, kParameter.name, nullptr, bounds);
+        }
+        else
+        {
+            bounds.setY(m.height - margin * 3);
+        }
 
         // ------------------------------------------------------------------------------------------------------------
         // needle
 
         {
             const float normalizedValue = getNormalizedValue();
+            const Point<float> p = pointAt(normalizedValue, radius - bounds.getY() + bounds.getHeight() * 0.5f);
 
             BaseWidget::beginPath();
-            BaseWidget::moveTo(pointAt(normalizedValue, radius - bounds.getY() + bounds.getHeight()));
+            BaseWidget::moveTo(p);
             BaseWidget::lineTo(pointAt(normalizedValue, radius + margin * 0.5f));
-            BaseWidget::strokeColor(R::color);
+            BaseWidget::strokePaint(BaseWidget::linearGradient(pointAt(normalizedValue, radius - margin),
+                                                               p,
+                                                               R::color,
+                                                               R::color.withAlpha(0.f)));
             BaseWidget::strokeWidth(m.arc.width);
             BaseWidget::stroke();
         }
@@ -243,9 +253,12 @@ private:
         // ------------------------------------------------------------------------------------------------------------
         // name
 
-        BaseWidget::beginPath();
-        BaseWidget::fillColor(R::Name::color);
-        BaseWidget::text(halfwidth, m.height - margin, kParameter.name, nullptr);
+        if constexpr (d_isNotZero(R::Name::color.alpha))
+        {
+            BaseWidget::beginPath();
+            BaseWidget::fillColor(R::Name::color);
+            BaseWidget::text(halfwidth, m.height - margin, kParameter.name, nullptr);
+        }
     }
 };
 
