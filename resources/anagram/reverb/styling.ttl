@@ -38,6 +38,11 @@
 
         dgcs:knob [
             a dgcs:BlockSettingsDefaultWidget ;
+        ] ;
+        dgcs:parameters [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 0 ;
+            lv2:symbol "macro_size" ;
             dgcs:background [
                 a dgcs:Image ;
                 dgcs:path <artwork/param-macro_size-bg.png> ;
@@ -49,6 +54,178 @@
             dgcs:control [
                 a dgcs:Image ;
                 dgcs:path <artwork/param-macro_size-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 1 ;
+            lv2:symbol "macro_tone" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_tone-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_tone-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_tone-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 2 ;
+            lv2:symbol "macro_diffusion" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_diffusion-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_diffusion-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_diffusion-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 3 ;
+            lv2:symbol "macro_modulation" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_modulation-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_modulation-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_modulation-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 4 ;
+            lv2:symbol "er_tail" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-er_tail-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-er_tail-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-er_tail-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 5 ;
+            lv2:symbol "drywet" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-drywet-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-drywet-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-drywet-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 6 ;
+            lv2:symbol "deess_amount" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-deess_amount-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-deess_amount-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-deess_amount-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 7 ;
+            lv2:symbol "deess_meter" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-deess_meter-bg.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-deess_meter-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 8 ;
+            lv2:symbol "duck_amount" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-duck_amount-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-duck_amount-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-duck_amount-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 9 ;
+            lv2:symbol "duck_meter" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-duck_meter-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-duck_meter-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-duck_meter-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 10 ;
+            lv2:symbol "lowcut" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-lowcut-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-lowcut-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-lowcut-control.png> ;
+            ] ;
+        ] , [
+            a dgcs:BlockSettingsParameterWidget ;
+            lv2:index 11 ;
+            lv2:symbol "highcut" ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-highcut-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-highcut-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-highcut-control.png> ;
             ] ;
         ] ;
     ] .

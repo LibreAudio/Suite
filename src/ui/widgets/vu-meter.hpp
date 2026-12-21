@@ -103,9 +103,10 @@ private:
             return Point<float>(cx + std::sin(angle) * r, cy - std::cos(angle) * r);
         };
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        if (isRenderingWidgetsBackground()) {
-       #endif
+        // ------------------------------------------------------------------------------------------------------------
+        // background
+
+        LIBREAUDIO_RENDER_BACKGROUND_START
 
         BaseWidget::onNanoDisplay();
 
@@ -218,9 +219,7 @@ private:
             }
         }
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        }
-       #endif
+        LIBREAUDIO_RENDER_BLOCK_END
 
         // ------------------------------------------------------------------------------------------------------------
         // name (bounds)
@@ -244,9 +243,7 @@ private:
         // ------------------------------------------------------------------------------------------------------------
         // needle
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        if (isRenderingWidgetsControl()) {
-       #endif
+        LIBREAUDIO_RENDER_CONTROLS_START
 
         {
             const float normalizedValue = getNormalizedValue();
@@ -273,9 +270,7 @@ private:
             BaseWidget::text(halfwidth, m.height - margin, kParameter.name, nullptr);
         }
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        }
-       #endif
+        LIBREAUDIO_RENDER_BLOCK_END
     }
 };
 

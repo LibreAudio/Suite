@@ -16,6 +16,7 @@ option(LIBREAUDIO_TOOLS_ANAGRAM "Build Anagram-specific tools" FALSE)
 
 # deal with conflicting options
 if(${LIBREAUDIO_PLUGINS_ANAGRAM})
+  set(LIBREAUDIO_BLOCK_SIZE 16)
   set(LIBREAUDIO_PLUGINS_DESKTOP FALSE)
   set(LIBREAUDIO_PLUGINS_STRATUS FALSE)
   set(LIBREAUDIO_OPENGL_UI FALSE)
@@ -76,6 +77,7 @@ add_compile_definitions(DGL_NAMESPACE=LibreAudioSuiteDGL)
 
 # configure nanovg
 add_compile_definitions(DGL_USE_NANOVG_FBO)
+# add_compile_definitions(DGL_USE_RGBA)
 # add_compile_definitions(NVG_FONT_TEXTURE_FLAGS=NVG_IMAGE_NEAREST)
 
 # configure extra warnings

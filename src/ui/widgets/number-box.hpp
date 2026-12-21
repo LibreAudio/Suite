@@ -64,9 +64,7 @@ protected:
 
         const float border2x = m.border * 2;
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        if (isRenderingWidgetsBackground()) {
-       #endif
+        LIBREAUDIO_RENDER_BACKGROUND_START
 
         // ------------------------------------------------------------------------------------------------------------
         // background
@@ -97,8 +95,7 @@ protected:
         // ------------------------------------------------------------------------------------------------------------
         // name
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        if (isRenderingWidgetsBackgroundScenes())
+        LIBREAUDIO_RENDER_BACKGROUND_SCENES
         {
             beginPath();
             roundedRect( m.margin,
@@ -112,7 +109,6 @@ protected:
             strokeWidth(3.f * m.s);
             stroke();
         }
-       #endif
 
         fillColor(R::Name::color);
         fontFace("regular");
@@ -120,14 +116,6 @@ protected:
         textLetterSpacing(m.name.letterSpacing);
         textAlign(ALIGN_LEFT | ALIGN_TOP);
         text(border2x + m.margin, m.border + m.margin, kParameter.name, nullptr);
-
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        }
-       #endif
-
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        if (isRenderingWidgetsControl()) {
-       #endif
 
         // ------------------------------------------------------------------------------------------------------------
         // unit
@@ -147,6 +135,10 @@ protected:
             textLetterSpacing(m.unit.letterSpacing);
             text(m.width - border2x - m.margin, m.height - m.bar.height - m.margin, unit, nullptr);
         }
+
+        LIBREAUDIO_RENDER_BLOCK_END
+
+        LIBREAUDIO_RENDER_CONTROLS_START
 
         // ------------------------------------------------------------------------------------------------------------
         // value
@@ -200,9 +192,7 @@ protected:
             restore();
         }
 
-       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
-        }
-       #endif
+        LIBREAUDIO_RENDER_BLOCK_END
     }
 
 private:

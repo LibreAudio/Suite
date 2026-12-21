@@ -16,6 +16,8 @@
 
 #include "extra/Sleep.hpp"
 
+#include <filesystem>
+
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
@@ -401,7 +403,6 @@ public:
             return;
 
         const String filename(fNextFilename.getAndReleaseBuffer(), false);
-        d_stdout("screenshot: %s", filename.buffer());
 
         const uint width = fNextRect.getWidth();
         const uint depth = fNextRect.getX() == 0 ? 3 : 4;
@@ -507,6 +508,11 @@ private:
 
     void idleCallback() override
     {
+        if (getApp().isQuitting())
+        {
+            removeIdleCallback(this);
+            std::exit(0);
+        }
         return;
 
         fParameterValues[kParametersMainStart + kFaustParameterDeess_meter] += 0.1f;
@@ -633,7 +639,9 @@ int main(int argc, char* argv[])
         const std::shared_ptr<AnagramMainArea> mainArea = root->getMainAreaWidget();
         const std::shared_ptr<LabWidget> signet = topBar->getWidgetWithId(kWidgetSignet);
         const std::shared_ptr<LabWidget> name = topBar->getWidgetWithId(kWidgetName);
-        char filename[0xff];
+        char filename[0xfff];
+        char filename1[0xff];
+        char filename2[0xff];
 
         gRenderStep = kRenderBackground;
         for (double t = app.getTime(); app.getTime() - t < 0.1;)
@@ -641,6 +649,8 @@ int main(int argc, char* argv[])
             app.idle();
             d_msleep(10);
         }
+
+        std::filesystem::create_directory("_assets");
 
         signet->hide();
         name->hide();
@@ -650,6 +660,9 @@ int main(int argc, char* argv[])
         scr.screenshot("_assets/background-1.png", 0, 60, 1424, 220);
         win.set2ndPage(true);
         scr.screenshot("_assets/background-2.png", 0, 60, 1424, 220);
+        std::system("montage _assets/background-{1,2}.png -background none -tile 2x1 -geometry +0+0 _assets/background.png");
+        std::filesystem::remove("_assets/background-1.png");
+        std::filesystem::remove("_assets/background-2.png");
 
         gRenderStep = kRenderButtonStart;
         signet->show();
@@ -666,7 +679,7 @@ int main(int argc, char* argv[])
             DISTRHO_SAFE_ASSERT_CONTINUE(widget != nullptr);
             const Rectangle<uint> r = widget->getConstrainedAbsoluteArea();
 
-            String label;
+            const char* label;
             switch (b)
             {
             case kButtonLeft:
@@ -689,17 +702,20 @@ int main(int argc, char* argv[])
             }
 
             gRenderStep = static_cast<RenderStep>(kRenderButtonStart + b - kWidgetIdsStart);
-            scr.screenshot("_assets/button-" + label + "-1.png",
-                           r.getX(),
-                           r.getY(),
-                           r.getWidth(),
-                           r.getHeight());
+            std::snprintf(filename1, sizeof(filename1), "_assets/button-%s-1.png", label);
+            scr.screenshot(filename1, r.getX(), r.getY(), r.getWidth(), r.getHeight());
             win.checkButton(b);
-            scr.screenshot("_assets/button-" + label + "-2.png",
-                           r.getX(),
-                           r.getY(),
-                           r.getWidth(),
-                           r.getHeight());
+            std::snprintf(filename2, sizeof(filename), "_assets/button-%s-2.png", label);
+            scr.screenshot(filename2, r.getX(), r.getY(), r.getWidth(), r.getHeight());
+
+            std::snprintf(filename,
+                          sizeof(filename),
+                          "montage _assets/button-%s-{1,2}.png -background none -tile 2x1 -geometry +0+0 _assets/button-%s.png",
+                          label,
+                          label);
+            std::system(filename);
+            std::filesystem::remove(filename1);
+            std::filesystem::remove(filename2);
         }
 
         const auto renderParam = [&](FaustParameterIndex i)
@@ -717,8 +733,6 @@ int main(int argc, char* argv[])
 
             const LibreAudioParameter& param = kFaustParameters[i];
 
-            String label = param.symbol;
-
             gRenderStep = kRenderWidgetsBackground;
             std::snprintf(filename, sizeof(filename), "_assets/param-%s-bg.png", param.symbol);
             scr.screenshot(filename,
@@ -728,7 +742,8 @@ int main(int argc, char* argv[])
                            h + 14);
 
             gRenderStep = kRenderWidgetsBackgroundScenes;
-            scr.screenshot("_assets/param-" + label + "-bg-scenes.png",
+            std::snprintf(filename, sizeof(filename), "_assets/param-%s-bg-scenes.png", param.symbol);
+            scr.screenshot(filename,
                            x - 7,
                            y - 7,
                            w + 14,
@@ -738,11 +753,28 @@ int main(int argc, char* argv[])
 
             if (param.isInteger && ! param.isLogarithmic)
             {
-                for (int v = d_roundToInt(param.min), j = 0; v <= d_roundToInt(param.max); ++v, ++j)
+                const int step = param.max - param.min >= 200.f ? 2 : 1;
+                int j = 0;
+                for (int v = d_roundToInt(param.min); v <= d_roundToInt(param.max); v += step, ++j)
                 {
                     win.setParamValue(i, v);
                     std::snprintf(filename, sizeof(filename), "_assets/param-%s-control-%03d.png", param.symbol, j + 1);
                     scr.screenshot(filename, x, pary, parwh, parwh);
+                }
+
+                std::snprintf(filename,
+                              sizeof(filename),
+                              "montage _assets/param-%s-control-[0-9][0-9][0-9].png -background none -tile 1x%d -geometry +0+0 _assets/param-%s-control.png",
+                              param.symbol,
+                              j,
+                              param.symbol);
+                std::system(filename);
+
+                j = 0;
+                for (int v = d_roundToInt(param.min); v <= d_roundToInt(param.max); v += step, ++j)
+                {
+                    std::snprintf(filename, sizeof(filename), "_assets/param-%s-control-%03d.png", param.symbol, j + 1);
+                    std::filesystem::remove(filename);
                 }
             }
             else
@@ -752,6 +784,19 @@ int main(int argc, char* argv[])
                     win.setParamValue(i, param.min + (param.max - param.min) * (static_cast<float>(j) / 100.f));
                     std::snprintf(filename, sizeof(filename), "_assets/param-%s-control-%03d.png", param.symbol, j + 1);
                     scr.screenshot(filename, x, pary, parwh, parwh);
+                }
+
+                std::snprintf(filename,
+                              sizeof(filename),
+                              "montage _assets/param-%s-control-[0-9][0-9][0-9].png -background none -tile 1x101 -geometry +0+0 _assets/param-%s-control.png",
+                              param.symbol,
+                              param.symbol);
+                std::system(filename);
+
+                for (int j = 0; j < 101; ++j)
+                {
+                    std::snprintf(filename, sizeof(filename), "_assets/param-%s-control-%03d.png", param.symbol, j + 1);
+                    std::filesystem::remove(filename);
                 }
             }
         };

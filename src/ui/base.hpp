@@ -110,6 +110,15 @@ public:
 bool isRenderingWidgetsBackground();
 bool isRenderingWidgetsBackgroundScenes();
 bool isRenderingWidgetsControl();
+#define LIBREAUDIO_RENDER_BACKGROUND_START if (isRenderingWidgetsBackground()) {
+#define LIBREAUDIO_RENDER_BACKGROUND_SCENES if (isRenderingWidgetsBackgroundScenes())
+#define LIBREAUDIO_RENDER_CONTROLS_START if (isRenderingWidgetsControl()) {
+#define LIBREAUDIO_RENDER_BLOCK_END }
+#else
+#define LIBREAUDIO_RENDER_BACKGROUND_START
+#define LIBREAUDIO_RENDER_BACKGROUND_SCENES if constexpr (false)
+#define LIBREAUDIO_RENDER_CONTROLS_START
+#define LIBREAUDIO_RENDER_BLOCK_END
 #endif
 
 // --------------------------------------------------------------------------------------------------------------------
