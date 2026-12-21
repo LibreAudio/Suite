@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 if(${LIBREAUDIO_PLUGINS_ANAGRAM})
-  set(DSP_FILE_PREFIX "pablito/")
+  set(DSP_FILE_PREFIX "anagram/")
+elseif(${LIBREAUDIO_PLUGINS_STRATUS})
+  set(DSP_FILE_PREFIX "stratus/")
 else()
   set(DSP_FILE_PREFIX "")
 endif()
@@ -341,7 +343,7 @@ function(las_add_plugin LABEL)
   else()
     dpf_add_plugin(${TARGET}
       TARGETS
-        lv2
+        clap lv2
       FILES_COMMON
         empty.c
         ${CMAKE_CURRENT_BINARY_DIR}/${LABEL}-parameters.hpp
@@ -374,6 +376,7 @@ function(las_add_plugin LABEL)
       $<$<BOOL:${LIBREAUDIO_OPENGL_UI}>:LIBREAUDIO_OPENGL_UI>
       $<$<BOOL:${LIBREAUDIO_PLUGINS_ANAGRAM}>:LIBREAUDIO_PLUGINS_ANAGRAM>
       $<$<BOOL:${LIBREAUDIO_PLUGINS_DESKTOP}>:LIBREAUDIO_PLUGINS_DESKTOP>
+      $<$<BOOL:${LIBREAUDIO_PLUGINS_STRATUS}>:LIBREAUDIO_PLUGINS_STRATUS>
   )
 
   target_include_directories(${TARGET}
@@ -394,7 +397,7 @@ endfunction()
 # ---------------------------------------------------------------------------------------------------------------------
 # setup all plugins
 
-if(${LIBREAUDIO_PLUGINS_DESKTOP} OR ${LIBREAUDIO_PLUGINS_ANAGRAM})
+if(${LIBREAUDIO_PLUGINS_ANAGRAM} OR ${LIBREAUDIO_PLUGINS_DESKTOP} OR ${LIBREAUDIO_PLUGINS_STRATUS})
   file(GLOB
     LIBREAUDIO_PLUGINS
       CONFIGURE_DEPENDS
