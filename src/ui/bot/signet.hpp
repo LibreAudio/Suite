@@ -40,8 +40,11 @@ class SignetWidget final : public LabReferenceWidget<R>
     static constexpr const uint kNumSections = sizeof(kStopOffsets) / sizeof(kStopOffsets[0]) - 1;
 
 public:
-    explicit SignetWidget(LabWidget* const parent)
-        : BaseWidget(parent) {}
+    explicit SignetWidget(LabWidget* const parent, const uint id = 0)
+        : BaseWidget(parent)
+    {
+        BaseWidget::setId(id);
+    }
 
 private:
     void onNanoDisplay() final

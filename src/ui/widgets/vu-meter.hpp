@@ -60,6 +60,7 @@ public:
     explicit VUMeterWidget(LabWidget* const parent)
         : BaseWidget(parent)
     {
+        BaseWidget::setId(kParametersMainStart + kParameterIndex);
         BaseWidget::updateSize(false);
     }
 
@@ -79,8 +80,6 @@ private:
 
     void onNanoDisplay() final
     {
-        BaseWidget::onNanoDisplay();
-
         const VUMeterMetrics<R> m { this };
 
         const float halfwidth = m.width * 0.5f;
@@ -103,6 +102,12 @@ private:
                 *anglePtr = angle;
             return Point<float>(cx + std::sin(angle) * r, cy - std::cos(angle) * r);
         };
+
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        if (isRenderingWidgetsBackground()) {
+       #endif
+
+        BaseWidget::onNanoDisplay();
 
         // ------------------------------------------------------------------------------------------------------------
         // arc
@@ -213,6 +218,10 @@ private:
             }
         }
 
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        }
+       #endif
+
         // ------------------------------------------------------------------------------------------------------------
         // name (bounds)
 
@@ -234,6 +243,10 @@ private:
 
         // ------------------------------------------------------------------------------------------------------------
         // needle
+
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        if (isRenderingWidgetsControl()) {
+       #endif
 
         {
             const float normalizedValue = getNormalizedValue();
@@ -259,6 +272,10 @@ private:
             BaseWidget::fillColor(R::Name::color);
             BaseWidget::text(halfwidth, m.height - margin, kParameter.name, nullptr);
         }
+
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        }
+       #endif
     }
 };
 

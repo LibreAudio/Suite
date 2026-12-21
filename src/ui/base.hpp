@@ -106,4 +106,12 @@ public:
 
 // --------------------------------------------------------------------------------------------------------------------
 
+#ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+bool isRenderingWidgetsBackground();
+bool isRenderingWidgetsBackgroundScenes();
+bool isRenderingWidgetsControl();
+#endif
+
+// --------------------------------------------------------------------------------------------------------------------
+
 } /* namespace LibreAudio */

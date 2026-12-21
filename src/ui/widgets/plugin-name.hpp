@@ -25,7 +25,7 @@ class PluginNameWidget final : public LabReferenceWidget<R>
     char fName[sizeof(DISTRHO_PLUGIN_NAME) - 3];
 
 public:
-    PluginNameWidget(LabWidget* const parent)
+    PluginNameWidget(LabWidget* const parent, const uint id = 0)
         : BaseWidget(parent)
     {
         std::memcpy(fName, _constexpr_DISTRHO_PLUGIN_NAME + 3, sizeof(DISTRHO_PLUGIN_NAME) - 3);
@@ -34,6 +34,7 @@ public:
         for (uint i = 0; i < sizeof(DISTRHO_PLUGIN_NAME) - 3; ++i)
             fName[i] = std::toupper(fName[i]);
 
+        BaseWidget::setId(id);
         updateSize(false);
     }
 

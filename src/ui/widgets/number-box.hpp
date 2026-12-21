@@ -64,6 +64,10 @@ protected:
 
         const float border2x = m.border * 2;
 
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        if (isRenderingWidgetsBackground()) {
+       #endif
+
         // ------------------------------------------------------------------------------------------------------------
         // background
 
@@ -93,6 +97,23 @@ protected:
         // ------------------------------------------------------------------------------------------------------------
         // name
 
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        if (isRenderingWidgetsBackgroundScenes())
+        {
+            beginPath();
+            roundedRect( m.margin,
+                        m.margin,
+                        m.width - ( m.margin) * 2,
+                        m.name.fontSize * 1.125f,
+                        m.borderRadius * 0.5f);
+            fillColor(Color(0x09, 0x34, 0x4c, 0.8f));
+            fill();
+            strokeColor(0x09, 0x34, 0x4c);
+            strokeWidth(3.f * m.s);
+            stroke();
+        }
+       #endif
+
         fillColor(R::Name::color);
         fontFace("regular");
         fontSize(m.name.fontSize);
@@ -100,18 +121,13 @@ protected:
         textAlign(ALIGN_LEFT | ALIGN_TOP);
         text(border2x + m.margin, m.border + m.margin, kParameter.name, nullptr);
 
-        // ------------------------------------------------------------------------------------------------------------
-        // value
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        }
+       #endif
 
-        char valuestr[32];
-        renderParameterValue(valuestr, kParameter, getValue());
-
-        fillColor(R::Value::color);
-        fontFace("mono");
-        fontSize(m.value.fontSize);
-        textAlign(ALIGN_LEFT | ALIGN_BOTTOM);
-        textLetterSpacing(m.value.letterSpacing);
-        text(border2x + m.margin, m.height - m.bar.height - m.margin, valuestr, nullptr);
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        if (isRenderingWidgetsControl()) {
+       #endif
 
         // ------------------------------------------------------------------------------------------------------------
         // unit
@@ -131,6 +147,19 @@ protected:
             textLetterSpacing(m.unit.letterSpacing);
             text(m.width - border2x - m.margin, m.height - m.bar.height - m.margin, unit, nullptr);
         }
+
+        // ------------------------------------------------------------------------------------------------------------
+        // value
+
+        char valuestr[32];
+        renderParameterValue(valuestr, kParameter, getValue());
+
+        fillColor(R::Value::color);
+        fontFace("mono");
+        fontSize(m.value.fontSize);
+        textAlign(ALIGN_LEFT | ALIGN_BOTTOM);
+        textLetterSpacing(m.value.letterSpacing);
+        text(border2x + m.margin, m.height - m.bar.height - m.margin, valuestr, nullptr);
 
         // ------------------------------------------------------------------------------------------------------------
         // bottom bar
@@ -170,6 +199,10 @@ protected:
 
             restore();
         }
+
+       #ifdef LIBREAUDIO_ANAGRAM_TEST_WINDOW
+        }
+       #endif
     }
 
 private:
