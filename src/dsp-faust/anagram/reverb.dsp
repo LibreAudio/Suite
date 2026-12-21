@@ -32,6 +32,9 @@ process = reverb;
 lerp(a, b, t) = a + (b - a) * t;
 lerpLog(a, b, t) = a * pow(b / a, t);
 
+// curve
+curve(k) = pow(_, k);
+
 // lambda: 0 = lerp, 1 = lerpLog, smooth power-mean path in between.
 // p = 1-lambda; p -> 0 is the geometric limit, where 1/p and pow(x, 1/p) blow up.
 lerpMix(a, b, t, lambda) = select2(abs(p) < 1e-3, pm, lerpLog(a, b, t)) with {
@@ -218,21 +221,21 @@ with {
     // long. It drives the six parameters below linearly between their
     // endpoints, replacing their individual sliders. The macro is smoothed
     // once, so all six glide together and keep their relationship.
-    macro_size = anagram1_group(hslider("[1]Size[style:knob][symbol:macro_size][accentcolor:01]",
-                                3, 0, 10, 0.1)) /10 : smoo(0.5);
+    macro_size = anagram1_group(hslider("[1]Decay[unit:s][scale:log][style:knob][symbol:macro_size][accentcolor:01]",
+                                1.7, 0.2, 10, 0.1)) : it.remap(0.5,10,0,1) : curve(0.6) : smoo(0.5);
 
     // --- macro: Tone ---
     // Dark to bright. Both damping cutoffs sweep together on a log scale,
     // while the bass multiplier falls, so the low end tightens as the top
     // opens. Replaces the Damping, HF Damping and Bass Multiply sliders.
-    macro_tone = anagram1_group(hslider("[2]Tone[style:knob][symbol:macro_tone][accentcolor:02] ",
-                                3, 0, 10, 0.1)) /10 : smoo(0.5);
+    macro_tone = anagram1_group(hslider("[2]Tone[unit:%][style:knob][symbol:macro_tone][accentcolor:02] ",
+                                0, -100, 100, 1)) : it.remap(-100,100,0,1) : smoo(0.5);
 
-    macro_modulation = anagram1_group(hslider("[4]Modulation[style:knob] [symbol:macro_modulation][accentcolor:03]",
-                                0, 0, 10, 0.1)) /10 : smoo(0.5);
+    macro_modulation = anagram1_group(hslider("[4]Modulation[unit:%][style:knob] [symbol:macro_modulation][accentcolor:03]",
+                                0, 0, 100, 0.1)) /100 : smoo(0.5);
 
-    macro_diffusion = anagram1_group(hslider("[3]Diffusion[style:knob] [symbol:macro_diffusion][accentcolor:04]",
-                                5, 0, 10, 0.1)) /10 : smoo(0.5);
+    macro_diffusion = anagram1_group(hslider("[3]Diffusion[unit:%][style:knob] [symbol:macro_diffusion][accentcolor:04]",
+                                50, 0, 100, 1)) /100 : smoo(0.5);
 
     // --- early reflection controls ---
     predelay = lerp(5,30,macro_size);
