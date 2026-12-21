@@ -232,7 +232,7 @@ with {
                                 0, -100, 100, 1)) : it.remap(-100,100,0,1) : smoo(0.5);
 
     macro_modulation = anagram1_group(hslider("[4]Modulation[unit:%][style:knob] [symbol:macro_modulation][accentcolor:03]",
-                                0, 0, 100, 0.1)) /100 : smoo(0.5);
+                                0, 0, 100, 1)) /100 : smoo(0.5);
 
     macro_diffusion = anagram1_group(hslider("[3]Diffusion[unit:%][style:knob] [symbol:macro_diffusion][accentcolor:04]",
                                 50, 0, 100, 1)) /100 : smoo(0.5);
@@ -545,7 +545,7 @@ hfLimThreshAt0 =   -2;  hfLimThreshAt100 =   -14; // dB - high-over-low excess b
 hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8;
 hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - max reduction
 
-hflim_amount = anagram2_group(hslider("[1]HF Compr[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:01]", 0, 0, 10, 0.1)) / 10;
+hflim_amount = anagram2_group(hslider("[1]HF Compr[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:01]", 0, 0, 100, 1)) / 100;
 hflim_meter  = ma.neg : anagram2_group(vbargraph("[2]HF GR[unit:dB][symbol:deess_meter][scale:log][accentcolor:01]", -20, 3));
 
 hflim_split  = lerp(hfLimSplitAt0,  hfLimSplitAt100,  hflim_amount);
@@ -594,7 +594,7 @@ duckAttAt0    = 0.005;  duckAttAt100    = 0.002;  // s
 duckRelAt0    = 0.300;  duckRelAt100    = 0.150;  // s
 
 duck_amount = anagram2_group(hslider("[3] Duck [unit:%] [style:knob] [symbol:duck_amount][accentcolor:02]",
-                                0, 0, 10, 0.1)) / 10;
+                                0, 0, 100, 1)) / 100;
 duck_meter  = ma.neg : anagram2_group(vbargraph("[4] Duck GR [unit:dB] [symbol:duck_meter][scale:log][accentcolor:02]", -20, 3));
 
 duck_thresh = lerp(duckThreshAt0, duckThreshAt100, duck_amount);
