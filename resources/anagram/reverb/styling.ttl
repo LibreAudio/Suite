@@ -1,0 +1,54 @@
+@prefix dgcs: <http://www.darkglass.com/lv2/ns/lv2ext/custom-styling#> .
+@prefix lv2:  <http://lv2plug.in/ns/lv2core#> .
+
+<https://libreaudio.org/plugins/reverb>
+    dgcs:blockSettings [
+        a dgcs:BlockSettings ;
+
+        dgcs:background [
+            a dgcs:Image ;
+            dgcs:path <artwork/background.png> ;
+        ] ;
+
+        dgcs:topBar [
+            a dgcs:BlockSettingsTopBar ;
+
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/top-bar.png> ;
+            ] ;
+
+            dgcs:topBarBlockName [
+                a dgcs:BlockSettingsTopBarBlockName ;
+                dgcs:background [
+                    a dgcs:Image ;
+                    dgcs:path <artwork/block-name.png> ;
+                ] ;
+            ] ;
+
+            dgcs:topBarButtons [
+                a dgcs:BlockSettingsTopBarButtons ;
+                dgcs:buttonBack <artwork/button-left.png> ;
+                dgcs:buttonClose <artwork/button-close.png> ;
+                dgcs:buttonMore <artwork/button-more.png> ;
+                dgcs:buttonRemove <artwork/button-delete.png> ;
+                dgcs:buttonSwap <artwork/button-swap.png> ;
+            ] ;
+        ] ;
+
+        dgcs:knob [
+            a dgcs:BlockSettingsDefaultWidget ;
+            dgcs:background [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_size-bg.png> ;
+            ] ;
+            dgcs:backgroundScenes [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_size-bg-scenes.png> ;
+            ] ;
+            dgcs:control [
+                a dgcs:Image ;
+                dgcs:path <artwork/param-macro_size-control.png> ;
+            ] ;
+        ] ;
+    ] .

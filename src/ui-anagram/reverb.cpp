@@ -654,7 +654,7 @@ int main(int argc, char* argv[])
         gRenderStep = kRenderButtonStart;
         signet->show();
         name->show();
-        scr.screenshot("_assets/plugin-name.png",
+        scr.screenshot("_assets/block-name.png",
                        signet->getAbsoluteX(),
                        AnagramTopBarReference::margin,
                        name->getWidth() + (name->getAbsoluteX() - signet->getAbsoluteX()),
@@ -707,6 +707,13 @@ int main(int argc, char* argv[])
             const std::shared_ptr<LabWidget> widget = mainArea->getWidgetWithId(kParametersMainStart + i);
             DISTRHO_SAFE_ASSERT_RETURN(widget != nullptr,);
             const Rectangle<uint> r = widget->getConstrainedAbsoluteArea();
+            const uint x = r.getX();
+            const uint y = r.getY();
+            const uint w = r.getWidth();
+            const uint h = r.getHeight();
+
+            const uint parwh = std::max(w, h);
+            const uint pary = y - (parwh - h) / 2;
 
             const LibreAudioParameter& param = kFaustParameters[i];
 
@@ -715,17 +722,17 @@ int main(int argc, char* argv[])
             gRenderStep = kRenderWidgetsBackground;
             std::snprintf(filename, sizeof(filename), "_assets/param-%s-bg.png", param.symbol);
             scr.screenshot(filename,
-                           r.getX() - 7,
-                           r.getY() - 7,
-                           r.getWidth() + 14,
-                           r.getHeight() + 14);
+                           x - 7,
+                           y - 7,
+                           w + 14,
+                           h + 14);
 
             gRenderStep = kRenderWidgetsBackgroundScenes;
             scr.screenshot("_assets/param-" + label + "-bg-scenes.png",
-                           r.getX() - 7,
-                           r.getY() - 7,
-                           r.getWidth() + 14,
-                           r.getHeight() + 14);
+                           x - 7,
+                           y - 7,
+                           w + 14,
+                           h + 14);
 
             gRenderStep = kRenderWidgetsControl;
 
@@ -735,11 +742,7 @@ int main(int argc, char* argv[])
                 {
                     win.setParamValue(i, v);
                     std::snprintf(filename, sizeof(filename), "_assets/param-%s-control-%03d.png", param.symbol, j + 1);
-                    scr.screenshot(filename,
-                                   r.getX(),
-                                   r.getY(),
-                                   r.getWidth(),
-                                   r.getHeight());
+                    scr.screenshot(filename, x, pary, parwh, parwh);
                 }
             }
             else
@@ -748,11 +751,7 @@ int main(int argc, char* argv[])
                 {
                     win.setParamValue(i, param.min + (param.max - param.min) * (static_cast<float>(j) / 100.f));
                     std::snprintf(filename, sizeof(filename), "_assets/param-%s-control-%03d.png", param.symbol, j + 1);
-                    scr.screenshot(filename,
-                                   r.getX(),
-                                   r.getY(),
-                                   r.getWidth(),
-                                   r.getHeight());
+                    scr.screenshot(filename, x, pary, parwh, parwh);
                 }
             }
         };
