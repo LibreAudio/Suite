@@ -534,6 +534,10 @@ with {
 };
 
 
+// meter ballistics
+vumeter_envelope = si.onePoleSwitching(0.4,0.08);
+
+
 //======================== de-esser ===========================================
 // High-frequency limiter at the head of the wet path. Detection is relative:
 // the high band's envelope is compared to the low band's (dB difference), so
@@ -546,7 +550,7 @@ hfLimRatioAt0  =    2;  hfLimRatioAt100  =     8;
 hfLimRangeAt0  =    0;  hfLimRangeAt100  =    18; // dB - max reduction
 
 hflim_amount = anagram2_group(hslider("[1]HF Compr[style:knob][unit:%][symbol:deess_amount][label:De-Ess][accentcolor:01]", 0, 0, 100, 1)) / 100;
-hflim_meter  = ma.neg : anagram2_group(vbargraph("[2]HF GR[unit:dB][symbol:deess_meter][accentcolor:01]", -20, 3));
+hflim_meter  = ma.neg : vumeter_envelope : anagram2_group(vbargraph("[2]HF GR[unit:dB][symbol:deess_meter][accentcolor:01]", -20, 3));
 
 hflim_split  = lerp(hfLimSplitAt0,  hfLimSplitAt100,  hflim_amount);
 hflim_thresh = lerp(hfLimThreshAt0, hfLimThreshAt100, hflim_amount);
@@ -594,7 +598,7 @@ duckAttAt0    = 0.005;  duckAttAt100    = 0.002;  // s
 duckRelAt0    = 0.300;  duckRelAt100    = 0.150;  // s
 
 duck_amount = anagram2_group(hslider("[3] Duck [unit:%] [style:knob] [symbol:duck_amount][accentcolor:02]", 0, 0, 100, 1)) / 100;
-duck_meter  = ma.neg : anagram2_group(vbargraph("[4] Duck GR [unit:dB] [symbol:duck_meter][accentcolor:02]", -20, 3));
+duck_meter  = ma.neg : vumeter_envelope : anagram2_group(vbargraph("[4] Duck GR [unit:dB] [symbol:duck_meter][accentcolor:02]", -20, 3));
 
 
 duck_thresh = lerp(duckThreshAt0, duckThreshAt100, duck_amount);
