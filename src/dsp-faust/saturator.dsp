@@ -30,14 +30,14 @@ attackTime = knob_group(hslider("[0]Attack Time[unit:ms][scale:log][symbol:attac
        waveform instead of following it and sounds cleaner, but lets peaks
        through for a moment. The audio waits half the longer of Attack and
        Decay, reported to the host as latency]",
-                                2, 0.02, 2, 0.01));
+                                2, 0.02, 6, 0.01));
 
 decayTime = knob_group(hslider("[1]Decay Time[unit:ms][scale:log][symbol:decay_time][style:knob][accentcolor:03]
       [tooltip: How quickly the envelope follower lets go after a peak. Shorter
        follows the waveform closely and distorts, longer is smoother. The audio
        waits half the longer of Attack and Decay, reported to the host as
        latency]",
-                               2, 0.05, 2, 0.01));
+                               2, 0.05, 6, 0.01));
 
 pushDb = knob_group(hslider("[2]Push[unit:dB][symbol:push][style:knob][accentcolor:01]
       [tooltip: How far below full scale the maximizer starts lifting. At 0 dB
@@ -156,5 +156,25 @@ latency_meter = attach(_, delaySamples :
     meter_group(hbargraph("[0]latency_samples[symbol:latency_samples][label:Latency]",
                           0, MAXDELAY)));
 
-process = si.bus(Nch) <: (dryTap, (maximizer : compensate))
+process = si.bus(Nch) <: (dryTap, (tiltFilter : maximizer : tiltFilter_reverse : compensate))
         : makeupStage : dryWetMix : (latency_meter, _);
+
+
+
+
+
+
+// tilt filter
+
+scTilt = knob_group(vslider("[8]Tilt[style:knob][unit:dB][symbol:sc_tilt][accentcolor:03]
+      [tooltip: Broad weighting of the detector across the spectrum, pivoting at
+       700 Hz. Positive makes it hear highs, so it reacts to sibilance and
+       cymbals; negative makes it hear the low end]",
+                          0, -12, 12, 0.1));
+
+scFreq  = 700; // tilt pivot
+scRes   = 0.7; // tilt shelf Q, no bump at the pivot
+scBellQ = 1;
+
+tiltFilter =            par(i, Nch,(fi.svf.ls(scFreq, scRes, 0 - scTilt) : fi.svf.hs(scFreq, scRes, scTilt)));
+tiltFilter_reverse =    par(i, Nch,(fi.svf.ls(scFreq, scRes, scTilt) : fi.svf.hs(scFreq, scRes, 0 - scTilt)));
