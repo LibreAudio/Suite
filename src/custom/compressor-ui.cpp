@@ -13,6 +13,8 @@
 #include "ui/widgets/threshold-meter.hpp"
 #include "ui/widgets/switch-box.hpp"
 
+#include "ui/bot/compressor-ui.hpp"
+
 #include "LibreAudioParameters.hpp"
 
 namespace LibreAudio {
@@ -110,12 +112,12 @@ private:
 
 // --------------------------------------------------------------------------------------------------------------------
 
-using CompressorEnvelopeWidget = LabReferenceWidget<
-    Reference::Height<
-        Reference::Widgets::BoxFrame<1>::Row::height * 2 + Reference::Widgets::BoxFrame<1>::Row::padding,
-        Reference::Widgets::NumberBox<>
-    >
->;
+// using CompressorEnvelopeWidget = LabReferenceWidget<
+//     Reference::Height<
+//         Reference::Widgets::BoxFrame<1>::Row::height * 2 + Reference::Widgets::BoxFrame<1>::Row::padding,
+//         Reference::Widgets::NumberBox<>
+//     >
+// >;
 
 // --------------------------------------------------------------------------------------------------------------------
 
