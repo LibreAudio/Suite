@@ -56,6 +56,9 @@ jobs:
       image: ubuntu:22.04
       options: --privileged
     steps:
+      - name: Install git
+        run: |
+          apt-get update -qq && apt-get install -yqq --no-install-recommends ca-certificates curl git openssl wget
       - uses: actions/checkout@v6
         with:
           submodules: recursive
